@@ -1,0 +1,57 @@
+{
+  "product": "Troupe",
+  "direction": "D - Midnight",
+  "icon": "Branding/AppIcon.png",
+  "background": "background.png",
+  "creatives": [
+    {
+      "file": "header-3840x1646.png",
+      "width": 3840,
+      "height": 1646
+    },
+    {
+      "file": "search-1920x1280.png",
+      "width": 1920,
+      "height": 1280
+    },
+    {
+      "file": "universal-5244x2950.png",
+      "width": 5244,
+      "height": 2950
+    }
+  ],
+  "screens": {
+    "roster": {
+      "headline": "Your bots,\ntogether.",
+      "subtitle": "Find a bot and pick up the conversation."
+    },
+    "conversation": {
+      "headline": "Keep the\nconversation going.",
+      "subtitle": "Persistent chats, right where you left them."
+    },
+    "approval": {
+      "headline": "Review actions.\nStay in control.",
+      "subtitle": "Respond to approval requests from your bots."
+    },
+    "working": {
+      "headline": "Keep up with\nyour bots.",
+      "subtitle": "See activity while you chat."
+    },
+    "details": {
+      "headline": "A closer look\nat each bot.",
+      "subtitle": "Standing instructions, routines, and run history."
+    },
+    "connection": {
+      "headline": "Your bots.\nYour server.",
+      "subtitle": "Connect to your own Hermes installation."
+    }
+  },
+  "specificationSources": [
+    "https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications",
+    "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications"
+  ],
+  "iconSHA256": "a887c933c8ffc5b730e8b158e8b4cb65c7a4057a19a0fe0a3e58a318f81ad0ad",
+  "backgroundSHA256": "cb0df462ad235f503cb774d4b60bf247769db1774a7ef519e77ffba91983a6b5",
+  "backgroundGenerator": "Built-in image_gen; native layout preserves the approved original icon",
+  "backgroundPrompt": "Use case: ads-marketing. Reference image is the owner-approved Midnight direction for Troupe. Produce a BACKGROUND ONLY component for a native production layout: remove the entire app icon and all Troupe lettering, seamlessly replacing their area with the surrounding smooth gradient. Keep the same nearly black navy left and upper edges, deep blue teal through the center, diffuse teal illumination behind the former icon area and toward lower right, with a subtle soft lavender glow in the upper right. Completely empty smooth background, no objects, text, logos, marks, silhouettes, patterns, or borders. No transparency. Landscape 3:2. This is a reusable backdrop; the original exact app icon and native typography will be composited separately."
+}

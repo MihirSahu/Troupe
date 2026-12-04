@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "locale": "en-US",
+  "platform": "iOS",
+  "bundleIdentifier": "com.personalbots.client",
+  "version": "0.2.0",
+  "name": "Troupe for Hermes",
+  "subtitle": "Your bots. Your server.",
+  "primaryCategory": "Productivity",
+  "keywords": "bots,assistant,self-hosted,chat,routines",
+  "description": "Keep your personal Hermes bots close with a native app for iPhone and iPad. Open each bot's ongoing conversation, read streamed replies, attach photos or files, and browse its standing instructions, routines, and recent routine runs. Give bots a familiar face with shared avatars, and organize your own view with local pins and hidden bots. Recent chats and drafts stay available on your device.\n\nTroupe connects directly to your own compatible Hermes installation. The tested compatibility baseline is Hermes v0.23.3. It requires the gateway-hosted Webapp to be enabled, with password login, a device-reachable HTTPS address, and your own model access. The server setup guide is on the Troupe support page. For private servers, ensure your device has access to the server's network before connecting. OAuth-only sign-in and remote push notifications are not available in this version. Troupe is an independent client, not affiliated with or endorsed by Nous Research, and does not provide hosted bots or included model usage.",
+  "copyright": "2026 Mihir Sahu",
+  "supportURL": "https://mihirsahu.sh/troupe/support",
+  "privacyPolicyURL": "https://mihirsahu.sh/troupe/privacy",
+  "privacyChoicesURL": "https://mihirsahu.sh/troupe/support#privacy-requests",
+  "marketingURL": null,
+  "reviewNotes": "Replace with private App Review instructions. Enter credentials only in App Store Connect.",
+  "pendingDecisions": [
+    "Review every field against the final build before submission."
+  ],
+  "notes": [
+    "Example only. Copy to app-store-metadata.json, which Git ignores, and edit it there."
+  ],
+  "sources": [
+    "https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/",
+    "https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/",
+    "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/"
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "fictional_data" : true,
+  "product" : "Troupe",
+  "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+  "screenshots" : [
+    {
+      "device" : "iPhone 16 Pro",
+      "file" : "iphone\/01-roster.png",
+      "height" : 2622,
+      "profile" : "iphone",
+      "screen" : "roster",
+      "title" : "Your bots",
+      "width" : 1206
+    },
+    {
+      "device" : "iPhone 16 Pro",
+      "file" : "iphone\/02-conversation.png",
+      "height" : 2622,
+      "profile" : "iphone",
+      "screen" : "conversation",
+      "title" : "An ongoing conversation",
+      "width" : 1206
+    },
+    {
+      "device" : "iPhone 16 Pro",
+      "file" : "iphone\/03-approval.png",
+      "height" : 2622,
+      "profile" : "iphone",
+      "screen" : "approval",
+      "title" : "Review a bot action",
+      "width" : 1206
+    },
+    {
+      "device" : "iPhone 16 Pro",
+      "file" : "iphone\/04-working.png",
+      "height" : 2622,
+      "profile" : "iphone",
+      "screen" : "working",
+      "title" : "Bot activity",
+      "width" : 1206
+    },
+    {
+      "device" : "iPhone 16 Pro",
+      "file" : "iphone\/05-details.png",
+      "height" : 2622,
+      "profile" : "iphone",
+      "screen" : "details",
+      "title" : "Bot details and routines",
+      "width" : 1206
+    },
+    {
+      "device" : "iPhone 16 Pro",
+      "file" : "iphone\/06-connection.png",
+      "height" : 2622,
+      "profile" : "iphone",
+      "screen" : "connection",
+      "title" : "Bring your own Hermes",
+      "width" : 1206
+    },
+    {
+      "device" : "iPhone 16 Pro Max",
+      "file" : "iphone-large\/01-roster.png",
+      "height" : 2868,
+      "profile" : "iphone-large",
+      "screen" : "roster",
+      "title" : "Your bots",
+      "width" : 1320
+    },
+    {
+      "device" : "iPhone 16 Pro Max",
+      "file" : "iphone-large\/02-conversation.png",
+      "height" : 2868,
+      "profile" : "iphone-large",
+      "screen" : "conversation",
+      "title" : "An ongoing conversation",
+      "width" : 1320
+    },
+    {
+      "device" : "iPhone 16 Pro Max",
+      "file" : "iphone-large\/03-approval.png",
+      "height" : 2868,
+      "profile" : "iphone-large",
+      "screen" : "approval",
+      "title" : "Review a bot action",
+      "width" : 1320
+    },
+    {
+      "device" : "iPhone 16 Pro Max",
+      "file" : "iphone-large\/04-working.png",
+      "height" : 2868,
+      "profile" : "iphone-large",
+      "screen" : "working",
+      "title" : "Bot activity",
+      "width" : 1320
+    },
+    {
+      "device" : "iPhone 16 Pro Max",
+      "file" : "iphone-large\/05-details.png",
+      "height" : 2868,
+      "profile" : "iphone-large",
+      "screen" : "details",
+      "title" : "Bot details and routines",
+      "width" : 1320
+    },
+    {
+      "device" : "iPhone 16 Pro Max",
+      "file" : "iphone-large\/06-connection.png",
+      "height" : 2868,
+      "profile" : "iphone-large",
+      "screen" : "connection",
+      "title" : "Bring your own Hermes",
+      "width" : 1320
+    },
+    {
+      "device" : "iPad Pro 13-inch (M4)",
+      "file" : "ipad\/01-roster.png",
+      "height" : 2752,
+      "profile" : "ipad",
+      "screen" : "roster",
+      "title" : "Your bots",
+      "width" : 2064
+    },
+    {
+      "device" : "iPad Pro 13-inch (M4)",
+      "file" : "ipad\/02-conversation.png",
+      "height" : 2752,
+      "profile" : "ipad",
+      "screen" : "conversation",
+      "title" : "An ongoing conversation",
+      "width" : 2064
+    },
+    {
+      "device" : "iPad Pro 13-inch (M4)",
+      "file" : "ipad\/03-approval.png",
+      "height" : 2752,
+      "profile" : "ipad",
+      "screen" : "approval",
+      "title" : "Review a bot action",
+      "width" : 2064
+    },
+    {
+      "device" : "iPad Pro 13-inch (M4)",
+      "file" : "ipad\/04-working.png",
+      "height" : 2752,
+      "profile" : "ipad",
+      "screen" : "working",
+      "title" : "Bot activity",
+      "width" : 2064
+    },
+    {
+      "device" : "iPad Pro 13-inch (M4)",
+      "file" : "ipad\/05-details.png",
+      "height" : 2752,
+      "profile" : "ipad",
+      "screen" : "details",
+      "title" : "Bot details and routines",
+      "width" : 2064
+    },
+    {
+      "device" : "iPad Pro 13-inch (M4)",
+      "file" : "ipad\/06-connection.png",
+      "height" : 2752,
+      "profile" : "ipad",
+      "screen" : "connection",
+      "title" : "Bring your own Hermes",
+      "width" : 2064
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+name: PersonalBots
+configs:
+  Debug: debug
+  Private: release
+  Release: release
+options:
+  bundleIdPrefix: com.personalbots
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1200"
+packages:
+  PersonalBotsCore:
+    path: .
+targets:
+  PersonalBots-iOS:
+    type: application
+    platform: iOS
+    sources: [Sources/PersonalBots, Resources/iOS]
+    dependencies:
+      - package: PersonalBotsCore
+        product: BotsCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personalbots.client
+        PRODUCT_NAME: Troupe
+        PRODUCT_MODULE_NAME: PersonalBots
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Troupe
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Attach a photo to a bot conversation.
+        TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        Debug:
+          INFOPLIST_FILE: Config/iOS-Info.plist
+        Private:
+          INFOPLIST_FILE: Config/iOS-Info.plist
+        Release:
+          INFOPLIST_FILE: Config/iOS-Release-Info.plist
+  PersonalBots-macOS:
+    type: application
+    platform: macOS
+    sources: [Sources/PersonalBots, Resources/macOS]
+    dependencies:
+      - package: PersonalBotsCore
+        product: BotsCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personalbots.client.mac
+        PRODUCT_NAME: Troupe
+        PRODUCT_MODULE_NAME: PersonalBots
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Troupe
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ENABLE_USER_SELECTED_FILES: readwrite
+      configs:
+        Debug:
+          INFOPLIST_FILE: Config/macOS-Info.plist
+        Private:
+          INFOPLIST_FILE: Config/macOS-Info.plist
+        Release:
+          INFOPLIST_FILE: Config/macOS-Release-Info.plist
+          ENABLE_HARDENED_RUNTIME: YES
+  PersonalBots-iOS-UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: PersonalBots-iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personalbots.client.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PersonalBots-iOS
+  PersonalBots-macOS-UITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [MacUITests]
+    dependencies:
+      - target: PersonalBots-macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personalbots.client.mac.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PersonalBots-macOS
+schemes:
+  PersonalBots-iOS:
+    build:
+      targets:
+        PersonalBots-iOS: all
+    test:
+      config: Debug
+      targets: [PersonalBots-iOS-UITests]
+    run:
+      config: Debug
+    archive:
+      config: Release
+    profile:
+      config: Release
+  PersonalBots-macOS:
+    build:
+      targets:
+        PersonalBots-macOS: all
+    test:
+      config: Debug
+      targets: [PersonalBots-macOS-UITests]
+    run:
+      config: Debug
+    archive:
+      config: Release
+    profile:
+      config: Release

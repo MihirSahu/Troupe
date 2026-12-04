@@ -1,0 +1,187 @@
+{
+  "product": "Troupe",
+  "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+  "fictional_data": true,
+  "screenshots": [
+    {
+      "device": "iPhone 16 Pro",
+      "profile": "iphone",
+      "screen": "roster",
+      "title": "Your bots",
+      "file": "iphone/01-roster.png",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "50e9dfa0a15a12f051da3bd9a7bcfc90e88eefa21b8c87c061f99c3c870a12e8"
+    },
+    {
+      "device": "iPhone 16 Pro",
+      "profile": "iphone",
+      "screen": "conversation",
+      "title": "An ongoing conversation",
+      "file": "iphone/02-conversation.png",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "3cf004c2f6c00b5e8c74f487777c70b4cae8cf0b894718ac0366bc8eef279214"
+    },
+    {
+      "device": "iPhone 16 Pro",
+      "profile": "iphone",
+      "screen": "approval",
+      "title": "Review a bot action",
+      "file": "iphone/03-approval.png",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "1d5c7801cf5538f2045223e2bea4828670cc6090bded474daa9e54f2e7c2f164"
+    },
+    {
+      "device": "iPhone 16 Pro",
+      "profile": "iphone",
+      "screen": "working",
+      "title": "Bot activity",
+      "file": "iphone/04-working.png",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "731733f18cdbc364a496d802e504b4b9a8964b21b2518f17831b87b9f79a2c89"
+    },
+    {
+      "device": "iPhone 16 Pro",
+      "profile": "iphone",
+      "screen": "details",
+      "title": "Bot details and routines",
+      "file": "iphone/05-details.png",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "d83d2e5e53b10b771c5945562dec74408e0a02137ae38530409f77dec53acd0b"
+    },
+    {
+      "device": "iPhone 16 Pro",
+      "profile": "iphone",
+      "screen": "connection",
+      "title": "Bring your own Hermes",
+      "file": "iphone/06-connection.png",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "50876c6bdbb1c406153ae9fb003b4d63f274ca023f4e5927c5c5658e33cfea35"
+    },
+    {
+      "device": "iPhone 16 Pro Max",
+      "profile": "iphone-large",
+      "screen": "roster",
+      "title": "Your bots",
+      "file": "iphone-large/01-roster.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "9fe31a398869767e8052cbaebd9cf47ab4f45e49ea2e7fd7a64308956729ea40"
+    },
+    {
+      "device": "iPhone 16 Pro Max",
+      "profile": "iphone-large",
+      "screen": "conversation",
+      "title": "An ongoing conversation",
+      "file": "iphone-large/02-conversation.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "9f158d02629536ae56cdbde1a0a3c5c1d252f49f396b4ce1baf5e18f35b96c4d"
+    },
+    {
+      "device": "iPhone 16 Pro Max",
+      "profile": "iphone-large",
+      "screen": "approval",
+      "title": "Review a bot action",
+      "file": "iphone-large/03-approval.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "c40f1e53e05a9467bbd987985101a88ef9bf94f733f3f9730a5d3ee11a7b4077"
+    },
+    {
+      "device": "iPhone 16 Pro Max",
+      "profile": "iphone-large",
+      "screen": "working",
+      "title": "Bot activity",
+      "file": "iphone-large/04-working.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "4fff1e13fd404830ef7e590b6e9873056a9d49afdf3d36f8126330e3dbef2803"
+    },
+    {
+      "device": "iPhone 16 Pro Max",
+      "profile": "iphone-large",
+      "screen": "details",
+      "title": "Bot details and routines",
+      "file": "iphone-large/05-details.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "7af73ab5cf21f2290ce25a1dac269efe3daf2253a6912c41eb79819b44c75f5b"
+    },
+    {
+      "device": "iPhone 16 Pro Max",
+      "profile": "iphone-large",
+      "screen": "connection",
+      "title": "Bring your own Hermes",
+      "file": "iphone-large/06-connection.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "7133406b9ab0ea4cf96158821ee1d4416d95b3d05d12cc71feabe2fd75340ba1"
+    },
+    {
+      "device": "iPad Pro 13-inch (M4)",
+      "profile": "ipad",
+      "screen": "roster",
+      "title": "Your bots",
+      "file": "ipad/01-roster.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "04198a4665352490eaf6adf15b42a6de08b44f8b2039776151043983210afd41"
+    },
+    {
+      "device": "iPad Pro 13-inch (M4)",
+      "profile": "ipad",
+      "screen": "conversation",
+      "title": "An ongoing conversation",
+      "file": "ipad/02-conversation.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "fbff048b121e4b0eea9c9e88d6388276666079256a26a5daa4945cd5b8d906ae"
+    },
+    {
+      "device": "iPad Pro 13-inch (M4)",
+      "profile": "ipad",
+      "screen": "approval",
+      "title": "Review a bot action",
+      "file": "ipad/03-approval.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "53dceefcde69fa97b76dc3228cea8db0f56d44744ea44abba51fc03a3658cefe"
+    },
+    {
+      "device": "iPad Pro 13-inch (M4)",
+      "profile": "ipad",
+      "screen": "working",
+      "title": "Bot activity",
+      "file": "ipad/04-working.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "df5f289d1b4d346aa9150f666f7adef5c26cbd30ff6ad594aeca8fad3c9435ec"
+    },
+    {
+      "device": "iPad Pro 13-inch (M4)",
+      "profile": "ipad",
+      "screen": "details",
+      "title": "Bot details and routines",
+      "file": "ipad/05-details.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "18c28e13c4d0918ccaba3124b4a9f070626a634cbe4c78853b13213385f58953"
+    },
+    {
+      "device": "iPad Pro 13-inch (M4)",
+      "profile": "ipad",
+      "screen": "connection",
+      "title": "Bring your own Hermes",
+      "file": "ipad/06-connection.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "a0958f626a4b6b818230cf00db6288e69dc892afafc05a15e7e50cb2ff15d0f9"
+    }
+  ]
+}

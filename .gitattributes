@@ -1,0 +1,2 @@
+# Preserve pinned upstream skills verbatim, including their trailing blank lines.
+/.agents/skills/** whitespace=-blank-at-eof

@@ -1,0 +1,180 @@
+Troupe support
+
+Publisher: Mihir Sahu
+Support and privacy: 2002mihir@gmail.com
+Website: https://mihirsahu.sh
+
+What you need
+
+Troupe is an independent native client for your own compatible Hermes Bot Mode
+installation. It does not host bots, include model credits, or operate your
+server. The current native-gateway compatibility baseline is Hermes v0.23.3.
+Use the gateway-hosted Webapp's HTTPS base address and Hermes's built-in password
+login. Installing Hermes alone does not enable remote Webapp access. Other
+versions need compatibility verification. For private servers, your device must
+already have access to the server's network.
+OAuth-only login and remote push notifications are not available in this release.
+Troupe is not affiliated with or endorsed by Nous Research.
+
+Use case 1 - Someone else manages your Hermes server
+
+Ask the administrator for the HTTPS address of the gateway-hosted Webapp, your
+password-login credentials, and any private-network access you need. The normal
+Webapp upstream port is 9120, often served through HTTPS on port 443. A legacy
+standalone dashboard may use 9119; that handler does not provide the native
+model controls Troupe needs. Enter the base address, not /api/ws, a socket
+ticket, or a one-use browser sign-in link. Troupe uses that same address for
+sign-in, chats, history, model selection and routine information. Saved old
+dashboard addresses are not changed automatically.
+
+Use case 2 - You manage your own stock Hermes installation
+
+Complete normal Hermes onboarding, configure model access and create the bots
+you want to use. Bot Mode is built in and enabled by default; a bot is a Hermes
+profile. Verify a real reply on the server before connecting Troupe. Each bot
+must have access to the provider/model selected for its conversation.
+
+Configure the built-in password provider in the Hermes owner's .env file.
+Its keys are HERMES_DASHBOARD_BASIC_AUTH_USERNAME and
+HERMES_DASHBOARD_BASIC_AUTH_PASSWORD; Hermes also supports a password hash.
+Set HERMES_DASHBOARD_BASIC_AUTH_SECRET to a persistent random signing secret
+so gateway restarts do not invalidate logins. Generate it locally with
+openssl rand -base64 32, then paste the result into the configuration. Protect the
+file with mode 0600 on POSIX and make sure the running service loads the same
+home and credentials. Keep actual secrets out of shell history and support
+messages. This login is separate from your model provider's subscription or
+API key. Troupe does not support OAuth-only, token-only or local launch-link login.
+
+Enable the built-in Webapp with hermes config set webapp.enabled true, prepare
+its bundle with hermes webapp --build-only, and restart the existing gateway
+with hermes gateway restart. Check hermes webapp --status afterward. These
+commands run on the server as the normal Hermes owner; use Hermes's standard
+gateway service setup so it stays running and restarts with the host. A fresh
+v0.23.3 install leaves Webapp disabled and binds it locally when enabled.
+For Docker, run Hermes commands in the existing container using its persistent
+home and configuration. Do not start a second installation against new state.
+Troupe does not require messaging-platform setup or the separate OpenAI-compatible
+API on port 8642.
+
+Provide a device-reachable HTTPS address with a trusted certificate. For a
+reverse proxy or tunnel on the same host, keep webapp.host at 127.0.0.1, forward
+to http://127.0.0.1:9120 and set webapp.public_url to your real HTTPS base URL
+using hermes config set. If the proxy is in another container or host, use the
+appropriate network/binding for it; its own loopback is not the Hermes server.
+Preserve API paths, cookies and query strings, support WebSocket upgrades at
+/api/ws, and allow streaming connections and base64 overhead for 12 MiB files.
+Restart the gateway after changing listener settings. The App Store build
+requires HTTPS, including for private servers. Troupe does not configure TLS,
+router forwarding, firewalls or network access for you.
+
+For a proxy outside loopback, set dashboard.trusted_proxies to its actual IP
+or a bounded private network shared only with Hermes. This standard setting
+also applies to Webapp. Forward the external host and X-Forwarded-Proto: https
+from that trusted proxy so Hermes can construct sign-in URLs and Secure cookies
+correctly. Do not trust every address. In Docker, both the listener binding and
+the proxy-to-Hermes network must be reachable; follow the Hermes Docker guide
+for your installed version.
+
+Hermes recommends password login on trusted networks and OAuth/OIDC for
+internet-facing deployments. HTTPS does not change that distinction. The
+current password-only client does not support the latter sign-in method.
+Consult the upstream v0.23.3 instructions for Webapp and authentication at
+https://github.com/NousResearch/hermes-agent/blob/v0.23.3/website/docs/user-guide/desktop.md
+and Bot Mode at
+https://github.com/NousResearch/hermes-agent/blob/v0.23.3/website/docs/user-guide/bot-mode.md.
+No Troupe-specific Hermes fork, API handler or plugin is required. A second standalone dashboard
+process is optional and is not the server endpoint Troupe needs.
+
+Use case 3 - You are upgrading older conversations
+
+Back up Hermes first. Chats created before native gateway ownership may be
+readable but require adoption before they can continue. On the server, as the
+existing Hermes owner, run hermes sessions adopt; for a named profile, run
+hermes -p work sessions adopt, replacing work with the intended profile.
+Opening the chat once in native Hermes Desktop, TUI or CLI is another supported
+path. Do not create a second Bot Chat, copy database rows or change ownership
+to bypass a refusal. Some histories, such as runs from a separate WebUI agent,
+remain read-only. This is a standard Hermes migration, not a Troupe-specific
+server patch. Update Troupe's saved address to the Webapp endpoint afterward.
+
+Use case 4 - You want tools, integrations or scheduled routines
+
+Configure provider credentials, tools, skills, MCP servers and permissions in
+Hermes for the bot that uses them. Creating or cloning a bot does not guarantee
+all model logins were copied. Switching models needs no extra enable flag;
+the model must be available to that bot's provider account. Google, health,
+finance, S3 and computer-use integrations are optional, not basic chat
+requirements. Create and manage scheduled routines in Hermes. Troupe displays
+routine information and recent runs; the server must stay running to execute
+jobs while your phone app is closed. An active schedule does not establish that
+a job completed, and remote push notifications are not configured in Troupe.
+Profiles served by one gateway share its Webapp. Separate standalone gateways
+need their own listener and HTTPS setup; use the address of the gateway serving
+the bots you intend to access.
+
+Connect and check your setup
+
+From the device that will run Troupe, open the HTTPS Webapp base address in a
+browser, sign in and send a harmless message. In Troupe, open the profile
+circle, choose Connection, enter the same base address and password login,
+then tap Connect. The first connection to a server/account asks you to review
+sharing and choose Allow and connect. Remember login saves credentials securely
+in Keychain and is optional. Changing the address, port or account
+requires fresh consent. The sample preview works without a server or consent.
+
+Check the roster, a conversation, streaming, a harmless attachment and routine
+information. To verify model switching, choose an available alternate model,
+send a harmless prompt, send another turn, reconnect and confirm the saved
+choice, then choose Bot default and check another real reply. A successful
+health check or catalog listing alone does not establish inference success.
+Selecting a model changes that conversation rather than the profile's default.
+
+Connection and server problems
+
+If you cannot connect, check the HTTPS address, device network access, gateway
+uptime, password provider and proxy WebSocket support. A public build rejects
+plain HTTP. If sign-in works but the model picker is unsupported, confirm the
+address reaches the Webapp gateway rather than a standalone dashboard and
+check the Hermes version. If replies fail after selecting a model, check that
+bot's provider login and model access. Repeated logouts after server restarts
+can indicate a changing signing secret. Empty bot lists require server-side
+bot/profile setup. Read-only old chats may need the adoption step above.
+
+For failed or uncertain sends, refresh server history before sending again;
+Troupe does not automatically repeat an uncertain request. Upload failures
+can indicate proxy message limits or server storage permissions. Removing an
+attachment from the composer does not delete its uploaded server file. For
+provider settings, integrations, routines and server history, use your Hermes
+administrator and providers. See Help and About for offline troubleshooting;
+older app builds may still refer to the endpoint as a dashboard.
+
+Contact support
+
+Email Mihir Sahu at 2002mihir@gmail.com with a subject such as Troupe support.
+Include your app version, steps to reproduce the issue, what you expected, and
+what happened. Connection → Prepare support report lets you review and export
+a limited technical report. Export does not send it; manually attach the file
+if you choose to email it. Never send passwords, API keys, private server
+addresses, or unredacted private conversations. Do not post private reports to
+a public issue tracker.
+
+Concerning replies
+
+Use the flag button beside a completed assistant reply to prepare a concern
+report. Choose a category, describe the problem, and decide whether to include
+the selected reply. Inclusion starts off; you can redact the included copy
+without changing the chat. Review before exporting and manually emailing the
+file with a subject such as Troupe content concern. Nothing is sent
+automatically. A report cannot stop work or remove content from your server;
+use your server's controls for immediate changes.
+
+Privacy requests
+
+Email 2002mihir@gmail.com with a subject such as Troupe privacy to ask about
+access, correction, or deletion of support information held by the publisher.
+Support is handled manually in Gmail, without publisher-operated AI processing
+or a separate automated archive. The privacy policy explains support retention,
+deletion, local storage, exports, and sharing with your own Hermes providers.
+Sign-out clears local app data; it does not erase server history, exported
+files, sent email, or existing backups. Server/provider deletion is managed
+through your own administrator and providers.

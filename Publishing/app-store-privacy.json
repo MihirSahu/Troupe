@@ -1,0 +1,73 @@
+{
+  "format": "troupe-app-store-privacy-answers-1",
+  "reviewedDate": "2026-11-05",
+  "publisher": "Mihir Sahu",
+  "contact": "2002mihir@gmail.com",
+  "privacyPolicyURL": "https://mihirsahu.sh/troupe/privacy",
+  "privacyChoicesURL": "https://mihirsahu.sh/troupe/support#privacy-requests",
+  "dataCollectionAnswer": "Yes, we collect data from this app",
+  "collectionScope": "Only voluntary publisher support correspondence and user-submitted reports. No automatic chat, attachment, account, or diagnostic upload to the publisher.",
+  "optionalDisclosureExceptionClaimed": false,
+  "supportProcessing": "Manual email support only; no publisher-operated AI processing or separate automated archive",
+  "supportRetention": "While necessary to resolve requests, follow up, address security concerns, or retain legally required records; delete when no longer needed or on an applicable verified deletion request. Email-provider copies follow provider processes.",
+  "dataTypes": [
+    {
+      "category": "Contact Info",
+      "type": "Name",
+      "manifestType": "NSPrivacyCollectedDataTypeName",
+      "source": "Sender name if supplied with a support email",
+      "purposes": [
+        "App Functionality"
+      ],
+      "linkedToUser": true,
+      "usedForTracking": false
+    },
+    {
+      "category": "Contact Info",
+      "type": "Email Address",
+      "manifestType": "NSPrivacyCollectedDataTypeEmailAddress",
+      "source": "Sender email address when the user emails support",
+      "purposes": [
+        "App Functionality"
+      ],
+      "linkedToUser": true,
+      "usedForTracking": false
+    },
+    {
+      "category": "User Content",
+      "type": "Customer Support",
+      "manifestType": "NSPrivacyCollectedDataTypeCustomerSupport",
+      "source": "Voluntary support messages, concern descriptions, and any edited reply excerpt or report the user chooses to send",
+      "purposes": [
+        "App Functionality"
+      ],
+      "linkedToUser": true,
+      "usedForTracking": false
+    },
+    {
+      "category": "Diagnostics",
+      "type": "Other Diagnostic Data",
+      "manifestType": "NSPrivacyCollectedDataTypeOtherDiagnosticData",
+      "source": "App/OS versions and limited connection/storage state in reports the user chooses to send",
+      "purposes": [
+        "App Functionality"
+      ],
+      "linkedToUser": true,
+      "usedForTracking": false
+    }
+  ],
+  "allOtherPurposesSelected": false,
+  "allOtherDataTypesSelected": false,
+  "tracking": false,
+  "dataNotLinkedToUser": [],
+  "excludedFlows": [
+    "Local-only cache, consent, drafts, and Keychain credentials",
+    "Direct traffic to customer-controlled Hermes servers and their independently configured providers, inaccessible to the publisher",
+    "Local report creation or export before the user separately submits it"
+  ],
+  "sources": [
+    "https://developer.apple.com/app-store/app-privacy-details/",
+    "https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/",
+    "https://developer.apple.com/documentation/bundleresources/describing-data-use-in-privacy-manifests"
+  ]
+}

@@ -1,0 +1,62 @@
+# Swift and Xcode generated state.
+.build/
+.swiftpm/
+build/
+*.xcodeproj/
+*.xcworkspace/
+*.xccheckout
+*.xcscmblueprint
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcuserdatad/
+
+# Built apps, distribution archives, debug symbols, and test results.
+*.app/
+*.ipa
+*.xcarchive/
+*.xcresult/
+*.dSYM/
+*.dSYM.zip
+/PersonalBots*.zip
+/Troupe*.zip
+/troupe*.zip
+
+# Local signing material.
+*.mobileprovision
+*.provisionprofile
+*.p8
+*.p12
+*.key
+*.pem
+
+# Machine-specific profiles/settings; keep shared examples and plists visible.
+Config/server.json
+Config/*.generated.json
+Config/*.local.json
+Config/*.local.xcconfig
+
+# Python caches and macOS metadata, previously covered by the parent repo.
+__pycache__/
+.DS_Store
+*.py[co]
+._*
+
+# Private App Store submission files. Never commit these to the public repo.
+/Publishing/app-store-metadata.json
+/Publishing/hosting.json
+/APP_STORE_CHECKLIST.md
+
+# Local credentials, logs, and editor files.
+.env
+.env.*
+runtime.env
+.aws/
+.venv/
+hermes-backup-*
+!.env.example
+hermes-*-oauth.json
+client_secret*.json
+*.log
+*.sw[op]
+*~
