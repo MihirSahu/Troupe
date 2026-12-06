@@ -91,6 +91,18 @@ struct WireReviewTests {
         #expect(!pending.isConfirmed(in: [ChatMessage(id: "old", role: "user", text: "pending message")]))
     }
 
+    @Test func `history keeps each message's time and older caches load without one`() throws {
+        let history = try ChatMessage.history(.object(["messages": .array([
+            .object(["role": .string("user"), "text": .string("hi"), "timestamp": .number(1_800_000_000)]),
+            .object(["role": .string("assistant"), "text": .string("hello"), "timestamp": .number(-1)]),
+            .object(["role": .string("assistant"), "text": .string("again")])
+        ])]))
+        #expect(history.map(\.sentAt) == [1_800_000_000, nil, nil])
+        #expect(history[0].displayMessage()?.sentAt == 1_800_000_000)
+        let cached = try JSONDecoder().decode(ChatMessage.self, from: Data(#"{"id":"a","role":"assistant","text":"old"}"#.utf8))
+        #expect(cached.sentAt == nil)
+    }
+
     @Test(arguments: [
         "http://hermes.example.test:9120", "http://hermes.example.ts.net:9120", "http://macmini:9120",
         "http://192.168.1.10:9120", "http://[::1]:9120", "https://hermes.example.test"

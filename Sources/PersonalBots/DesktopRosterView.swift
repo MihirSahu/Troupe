@@ -49,7 +49,7 @@ struct DesktopRosterView: View {
 
             List(selection: selection) {
                 ForEach(visible) { bot in
-                    DesktopBotRow(bot: bot, unread: model.unread(bot))
+                    DesktopBotRow(bot: bot, unread: model.unread(bot), working: model.isWorking(bot))
                         .tag(bot.id)
                         .accessibilityIdentifier("bot-\(bot.id)")
                         .contextMenu { botActions(bot) }
@@ -108,14 +108,15 @@ struct DesktopRosterView: View {
 private struct DesktopBotRow: View {
     let bot: Bot
     let unread: Bool
+    let working: Bool
 
     var body: some View {
         HStack(spacing: 10) {
-            IdentityFace(bot: bot, size: 36)
+            IdentityFace(bot: bot, size: 36).thinking(working)
             VStack(alignment: .leading, spacing: 4) {
                 Text(bot.name).font(.body.weight(.medium)).lineLimit(1)
                     .help(bot.name)
-                Text(bot.displayPreview).font(.callout).foregroundStyle(Palette.secondary).lineLimit(1)
+                Text(working ? "Thinking…" : bot.displayPreview).font(.callout).foregroundStyle(Palette.secondary).lineLimit(1)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if bot.isPinned {
                 Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Palette.secondary)
@@ -125,7 +126,7 @@ private struct DesktopBotRow: View {
         }
         .padding(.vertical, 7)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(unread ? "Unread" : "")
+        .accessibilityValue(botListStatus(unread: unread, working: working))
     }
 }
 #endif

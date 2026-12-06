@@ -409,6 +409,7 @@ final class AppModel {
             bots = presentedRoster(roster); local.content.bots = bots; persist()
             connectionIssue = nil
             if let bot = selected, let fresh = bots.first(where: { $0.id == bot.id }) { selected = fresh }
+            markViewedConversationRead()
         } catch { if epoch == current, rosterEpoch == request { connectionIssue = error.localizedDescription } }
     }
 
@@ -459,7 +460,10 @@ final class AppModel {
             try applyResume(resumed, bot: bot, activityAtRequest: activityAtRequest)
             await refreshModelState(snapshot: resumed, target: AttachmentTarget(botID: bot.id, connection: current, selection: selection))
             guard current == epoch, selectionEpoch == selection else { return }
-            local.content.readThrough[local.key(bot.id)] = bot.lastActive; persist()
+            // Reconnecting reopens the selected chat even from the bot list; only a chat on screen is read.
+            if viewingBotID == bot.id {
+                markRead(bot.id, through: max(bot.lastActive, bots.first(where: { $0.id == bot.id })?.lastActive ?? 0))
+            }
             // Events received before the runtime identity was restored could
             // not update chat text. Recover them with one fresh bounded read.
             if needsSnapshotRefresh { _ = await reconcile() }
@@ -652,7 +656,55 @@ final class AppModel {
         }
     }
 
-    func unread(_ bot: Bot) -> Bool { !demo && bot.lastActive > (local.content.readThrough[local.key(bot.id)] ?? 0) }
+    // SwiftUI doesn't observe LocalStore, so this tells the bot list when a bot is marked read.
+    private var readThroughChanges = 0
+    // The conversation on screen. Replies that arrive while it's showing count as read.
+    private var viewingBotID: String?
+    func conversationAppeared(_ bot: Bot) {
+        viewingBotID = bot.id
+        // Returning to a loaded conversation shows what arrived meanwhile.
+        markViewedConversationRead()
+    }
+    func conversationDisappeared(_ bot: Bot) { if viewingBotID == bot.id { viewingBotID = nil } }
+    private func markViewedConversationRead() {
+        // Only a conversation that loaded counts: a failed open still shows the older cache.
+        guard !demo, sessionKey != nil, let id = viewingBotID, selected?.id == id, let bot = bots.first(where: { $0.id == id }) else { return }
+        markRead(id, through: bot.lastActive)
+    }
+    /// A reply that lands while its chat isn't on screen leaves the bot unread. Hermes's roster time
+    /// comes from a heartbeat that can lag the reply, so it can't be relied on for this.
+    private func noteReplyArrived(_ params: JSONValue, type: String) {
+        guard !demo, type == "message.complete",
+              (params["payload"]["role"].string ?? params["role"].string ?? "assistant") == "assistant",
+              let session = params["session_id"].string else { return }
+        let bot = params["profile"].string
+            ?? (session == sessionID ? selected?.id : runningConversations.first { $0.value.sessionID == session }?.key)
+        guard let bot, bot != viewingBotID, local.content.readThrough[local.key(bot)] != nil else { return }
+        // A replay of a reply that's already saved isn't new.
+        let saved = params["payload"]["persisted_turn"]["final_assistant_row_id"]
+        if let row = saved.numericIdentifier ?? saved.string {
+            let known = bot == selected?.id ? messages : (local.content.transcripts[local.key(bot)] ?? [])
+            if known.contains(where: { $0.id == row }) { return }
+        }
+        // Without a read mark, any activity counts as unread until the chat is opened.
+        local.content.readThrough[local.key(bot)] = nil; readThroughChanges &+= 1; persist()
+    }
+    /// Only moves forward, so a slow conversation load can't undo a newer mark.
+    private func markRead(_ id: String, through lastActive: Double) {
+        let key = local.key(id)
+        guard lastActive > (local.content.readThrough[key] ?? 0) else { return }
+        local.content.readThrough[key] = lastActive; readThroughChanges &+= 1; persist()
+    }
+    /// Whether a bot is replying. Hermes only reports this for chats opened since connecting.
+    func isWorking(_ bot: Bot) -> Bool {
+        guard connected, !demo else { return false }
+        if bot.id == selected?.id, sessionID != nil { return working }
+        return runningConversations[bot.id]?.working == true
+    }
+    func unread(_ bot: Bot) -> Bool {
+        _ = readThroughChanges
+        return !demo && bot.lastActive > (local.content.readThrough[local.key(bot.id)] ?? 0)
+    }
 
     func send() async {
         guard !sending, !changingModel, !modelSelectionNeedsRefresh, !attaching, !loadingChat, connected, let selected, let sessionID, let service else { return }
@@ -1050,6 +1102,7 @@ final class AppModel {
         if type == "sessions.changed" { Task { await refresh() }; return }
         if ["approval.request", "clarify.request"].contains(type) { noteOpeningActivity(params) }
         receiveRunningState(params, type: type)
+        noteReplyArrived(params, type: type)
         guard params["session_id"].string == sessionID, sessionID != nil else { return }
         if let owner = params["profile"].string, owner != selected?.id { return }
         recordReplayCursor(params)
@@ -1121,7 +1174,10 @@ final class AppModel {
                 let kind = payload["display_kind"].string ?? params["display_kind"].string
                     ?? (preservesNewerStream ? nil : streamDisplayKind)
                     ?? messages.first(where: { $0.id == id })?.displayKind
-                let completed = ChatMessage(id: id, role: role, text: content, executedModel: executedModel, executedProvider: executedProvider, displayKind: kind)
+                // A replayed reply keeps its known time. A new one uses the time it arrived
+                // until history supplies the server's time.
+                let sentAt = messages.first(where: { $0.id == id })?.sentAt ?? Date().timeIntervalSince1970
+                let completed = ChatMessage(id: id, role: role, text: content, executedModel: executedModel, executedProvider: executedProvider, displayKind: kind, sentAt: sentAt)
                     .retainingExecution(from: messages)
                 if let index = messages.firstIndex(where: { $0.id == id }) {
                     messages[index] = completed

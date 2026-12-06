@@ -143,8 +143,10 @@ public struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
     public var executedModel: String?
     public var executedProvider: String?
     public var displayKind: String?
-    public init(id: String = UUID().uuidString, role: String, text: String, executedModel: String? = nil, executedProvider: String? = nil, displayKind: String? = nil) {
-        self.id = id; self.role = role; self.text = text; self.executedModel = executedModel; self.executedProvider = executedProvider; self.displayKind = displayKind
+    /// When the message was written, in Unix seconds, if known.
+    public var sentAt: Double?
+    public init(id: String = UUID().uuidString, role: String, text: String, executedModel: String? = nil, executedProvider: String? = nil, displayKind: String? = nil, sentAt: Double? = nil) {
+        self.id = id; self.role = role; self.text = text; self.executedModel = executedModel; self.executedProvider = executedProvider; self.displayKind = displayKind; self.sentAt = sentAt
     }
     public func retainingExecution(from messages: [ChatMessage]) -> ChatMessage {
         guard role == "assistant", executedModel == nil,
@@ -170,7 +172,7 @@ public struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
         let scheduled = Self.schedulerText(text, streaming: streaming)
         let visible = Self.imageAttachmentText(scheduled)
         guard !visible.isEmpty else { return nil }
-        return ChatMessage(id: id, role: role, text: visible, executedModel: executedModel, executedProvider: executedProvider, displayKind: displayKind)
+        return ChatMessage(id: id, role: role, text: visible, executedModel: executedModel, executedProvider: executedProvider, displayKind: displayKind, sentAt: sentAt)
     }
 
     /// Roster previews and delivery comparisons can read the scheduler output;
@@ -308,7 +310,8 @@ public struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
             let content = row["display_content"] == .null ? (row["content"] == .null ? row["text"] : row["content"]) : row["display_content"]
             let text = textContent(content)
             guard !text.isEmpty else { return nil }
-            return ChatMessage(id: row["id"].string ?? row["id"].numericIdentifier ?? row["row_id"].numericIdentifier ?? "history-\(i)", role: role, text: text, displayKind: row["display_kind"].string)
+            let sentAt = row["timestamp"].number.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+            return ChatMessage(id: row["id"].string ?? row["id"].numericIdentifier ?? row["row_id"].numericIdentifier ?? "history-\(i)", role: role, text: text, displayKind: row["display_kind"].string, sentAt: sentAt)
         }
     }
 }

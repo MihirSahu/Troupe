@@ -264,9 +264,13 @@ struct ConversationView: View {
                 await model.refreshConversation(createIfMissing: false)
             }
         }
-        .onAppear { if previewAttachmentMenu && model.demo { attachmentMenu = true } }
+        .onAppear {
+            model.conversationAppeared(bot)
+            if previewAttachmentMenu && model.demo { attachmentMenu = true }
+        }
         .onPreferenceChange(ConversationRequestFocusKey.self) { requestFocused = $0 }
         .onDisappear {
+            model.conversationDisappeared(bot)
             composing = false
             answering = nil
             requestFocused = false

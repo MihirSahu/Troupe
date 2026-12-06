@@ -229,8 +229,9 @@ final class DesktopInteractionTests: XCTestCase {
         health.click()
         let details = app.buttons["bot-details"]
         XCTAssertTrue(details.waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["Copy reply"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["Share reply"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Copy reply"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Share reply"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["report-reply-concern"].firstMatch.exists)
         XCTAssertTrue(app.scrollViews["markdown-table"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Reply actions"].exists)
         XCTAssertFalse(app.buttons["Conversation actions"].exists)

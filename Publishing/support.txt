@@ -167,8 +167,8 @@ a public issue tracker.
 
 Concerning replies
 
-Use the flag button beside a completed assistant reply to prepare a concern
-report. Choose a category, describe the problem, and decide whether to include
+Long-press a completed assistant reply (on a Mac, right-click it and choose
+Reply details), then choose Report a concern. Choose a category, describe the problem, and decide whether to include
 the selected reply. Inclusion starts off; you can redact the included copy
 without changing the chat. Review before exporting and manually emailing the
 file with a subject such as Troupe content concern. Nothing is sent

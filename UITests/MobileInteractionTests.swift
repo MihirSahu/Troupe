@@ -566,10 +566,14 @@ final class MobileInteractionTests: XCTestCase {
     }
 
     @MainActor func testContentConcernRequiresOptInAndInvalidatesItsReviewedCopy() {
-        let app = launch(arguments: ["--ui-test-composer"])
+        // The recovery sample conversation has a finished reply.
+        let app = launch(recovery: true)
         let bot = app.buttons["bot-health"]
         XCTAssertTrue(bot.waitForExistence(timeout: 5))
         bot.tap()
+        let reply = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Recovered without replaying.")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        reply.press(forDuration: 1)
         let report = app.buttons["report-reply-concern"].firstMatch
         XCTAssertTrue(report.waitForExistence(timeout: 5))
         report.tap()

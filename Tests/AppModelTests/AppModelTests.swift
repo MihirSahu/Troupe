@@ -223,6 +223,159 @@ private actor FakeConnection: HermesConnection {
         try await h.cleanup()
     }
 
+    @Test func `opening a bot tells the bot list it is read`() async throws {
+        let h = try Harness()
+        let roster = JSONValue.object(["profiles": .array([.object([
+            "name": .string("mail"),
+            "canonical_session": .object(["id": .string("mail-root"), "last_active": .number(200)])
+        ])])])
+        await h.connection.queue("profiles.list", .value(roster))
+        await h.connect()
+        let bot = try #require(h.model.bots.first { $0.id == "mail" })
+        #expect(h.model.unread(bot))
+        var redraw = false
+        withObservationTracking { _ = h.model.unread(bot) } onChange: { redraw = true }
+        h.model.showCached(bot); h.model.conversationAppeared(bot)
+        await h.model.open(bot)
+        #expect(redraw && !h.model.unread(bot))
+        try await h.cleanup()
+    }
+
+    @Test func `reconnecting from the bot list doesn't mark an unseen reply read`() async throws {
+        let h = try Harness()
+        func roster(_ active: Double) -> JSONValue { .object(["profiles": .array([.object([
+            "name": .string("mail"), "canonical_session": .object(["id": .string("mail-root"), "last_active": .number(active)])])])]) }
+        func mail() throws -> Bot { try #require(h.model.bots.first { $0.id == "mail" }) }
+        await h.connection.queue("profiles.list", .value(roster(200)))
+        await h.connect()
+        h.model.showCached(try mail()); h.model.conversationAppeared(try mail())
+        await h.model.open(try mail())
+        #expect(!h.model.unread(try mail()))
+        // Back on the bot list, a reply finishes, then the connection drops and comes back.
+        h.model.conversationDisappeared(try mail())
+        for _ in 0..<8 { await h.connection.queue("profiles.list", .value(roster(250))) }
+        await h.connection.emit("message.complete", payload: ["text": .string("Finished while away")])
+        #expect(await Self.waitUntil { h.model.unread(try! mail()) })
+        await h.model.connect(password: "fixture", remember: false, automatic: true)
+        #expect(h.model.connected && h.model.selected?.id == "mail")
+        #expect(h.model.unread(try mail()))
+        try await h.cleanup()
+    }
+
+    @Test func `a replayed reply that's already saved doesn't mark the bot unread`() async throws {
+        let h = try Harness()
+        func roster(_ active: Double) -> JSONValue { .object(["profiles": .array([.object([
+            "name": .string("mail"), "canonical_session": .object(["id": .string("mail-root"), "last_active": .number(active)])])])]) }
+        func mail() throws -> Bot { try #require(h.model.bots.first { $0.id == "mail" }) }
+        await h.connection.queue("profiles.list", .value(roster(200)))
+        await h.connect()
+        h.model.showCached(try mail()); h.model.conversationAppeared(try mail())
+        await h.model.open(try mail())
+        for _ in 0..<8 { await h.connection.queue("profiles.list", .value(roster(200))) }
+        let saved: JSONValue = .object(["final_assistant_row_id": .number(41)])
+        await h.connection.emit("message.complete", payload: ["text": .string("Already read"), "persisted_turn": saved])
+        #expect(await Self.waitUntil { h.model.messages.contains { $0.id == "41" } })
+        h.model.conversationDisappeared(try mail())
+        await h.connection.emit("message.complete", payload: ["text": .string("Already read"), "persisted_turn": saved])
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!h.model.unread(try mail()))
+        await h.connection.emit("message.complete", payload: ["text": .string("New reply"),
+                                                             "persisted_turn": .object(["final_assistant_row_id": .number(42)])])
+        #expect(await Self.waitUntil { h.model.unread(try! mail()) })
+        try await h.cleanup()
+    }
+
+    @Test func `replies that arrive while a conversation is showing count as read`() async throws {
+        let h = try Harness()
+        func roster(_ active: Double) -> JSONValue { .object(["profiles": .array([.object([
+            "name": .string("mail"), "canonical_session": .object(["id": .string("mail-root"), "last_active": .number(active)])])])]) }
+        func mail() throws -> Bot { try #require(h.model.bots.first { $0.id == "mail" }) }
+        await h.connection.queue("profiles.list", .value(roster(200)))
+        await h.connect()
+        h.model.showCached(try mail())
+        h.model.conversationAppeared(try mail())
+        await h.model.open(try mail())
+        await h.connection.queue("profiles.list", .value(roster(300)))
+        await h.model.refresh()
+        #expect(!h.model.unread(try mail()))
+        // After leaving, new activity shows as unread until the person returns.
+        h.model.conversationDisappeared(try mail())
+        await h.connection.queue("profiles.list", .value(roster(400)))
+        await h.model.refresh()
+        #expect(h.model.unread(try mail()))
+        h.model.conversationAppeared(try mail())
+        #expect(!h.model.unread(try mail()))
+        try await h.cleanup()
+    }
+
+    @Test func `a slow conversation load doesn't undo a newer read mark`() async throws {
+        let h = try Harness()
+        func roster(_ active: Double) -> JSONValue { .object(["profiles": .array([.object([
+            "name": .string("mail"), "canonical_session": .object(["id": .string("mail-root"), "last_active": .number(active)])])])]) }
+        await h.connection.queue("profiles.list", .value(roster(200)))
+        await h.connect()
+        let tapped = try #require(h.model.bots.first { $0.id == "mail" })
+        h.model.showCached(tapped)
+        h.model.conversationAppeared(tapped)
+        let gate = ReplyGate(); await h.connection.queue("session.resume", .gate(gate))
+        let opening = Task { await h.model.open(tapped) }
+        await gate.started()
+        await h.connection.queue("profiles.list", .value(roster(300)))
+        await h.model.refresh()
+        await gate.finish(.success(FakeConnection.snapshot())); await opening.value
+        #expect(!h.model.unread(try #require(h.model.bots.first { $0.id == "mail" })))
+        try await h.cleanup()
+    }
+
+    @Test func `a conversation that failed to load isn't marked read`() async throws {
+        let h = try Harness()
+        func roster(_ active: Double) -> JSONValue { .object(["profiles": .array([.object([
+            "name": .string("mail"), "canonical_session": .object(["id": .string("mail-root"), "last_active": .number(active)])])])]) }
+        func mail() throws -> Bot { try #require(h.model.bots.first { $0.id == "mail" }) }
+        await h.connection.queue("profiles.list", .value(roster(200)))
+        await h.connect()
+        h.model.showCached(try mail())
+        h.model.conversationAppeared(try mail())
+        await h.connection.queue("session.resume", .failure(.disconnected))
+        await h.model.open(try mail())
+        #expect(h.model.conversationIssue != nil)
+        await h.connection.queue("profiles.list", .value(roster(300)))
+        await h.model.refresh()
+        #expect(h.model.unread(try mail()))
+        try await h.cleanup()
+    }
+
+    @Test func `a reply that finishes after leaving the chat shows as unread`() async throws {
+        let h = try Harness()
+        func roster(_ active: Double) -> JSONValue { .object(["profiles": .array([.object([
+            "name": .string("mail"), "canonical_session": .object(["id": .string("mail-root"), "last_active": .number(active)])])])]) }
+        func mail() throws -> Bot { try #require(h.model.bots.first { $0.id == "mail" }) }
+        await h.connection.queue("profiles.list", .value(roster(200)))
+        await h.connect()
+        h.model.showCached(try mail()); h.model.conversationAppeared(try mail())
+        await h.model.open(try mail())
+        // The roster's time comes from a heartbeat taken when the turn started, and finished
+        // replies don't move it. Every refresh below returns that same time.
+        for _ in 0..<8 { await h.connection.queue("profiles.list", .value(roster(250))) }
+        await h.model.refresh()
+        // A reply that arrives while the chat is showing stays read.
+        await h.connection.emit("message.complete", payload: ["text": .string("Seen here")])
+        #expect(await Self.waitUntil { h.model.messages.contains { $0.text == "Seen here" } })
+        #expect(!h.model.unread(try mail()))
+        h.model.conversationDisappeared(try mail())
+        await h.connection.emit("message.complete", payload: ["text": .string("Finished while away")])
+        #expect(await Self.waitUntil { h.model.unread(try! mail()) })
+        await h.model.refresh()
+        #expect(h.model.unread(try mail()))
+        let saved = LocalStore(directory: h.directory)
+        #expect(saved.content.readThrough[saved.key("mail")] == nil)
+        // Opening the chat clears it.
+        h.model.showCached(try mail()); h.model.conversationAppeared(try mail())
+        await h.model.open(try mail())
+        #expect(!h.model.unread(try mail()))
+        try await h.cleanup()
+    }
+
     @Test func `session reconnect credentials never follow a changed account`() async throws {
         let h = try Harness()
         h.model.profile = ServerProfile(url: "https://fixture.invalid", username: "fixture")
@@ -1273,6 +1426,24 @@ private actor FakeConnection: HermesConnection {
         stale["running"] = .bool(true)
         await gate.finish(.success(.object(stale))); try await returning.value
         #expect(!h.model.working)
+        try await h.cleanup()
+    }
+
+    @Test func `the bot list shows which opened bots are working`() async throws {
+        let h = try Harness(); await h.connect(); try await h.open()
+        let mail = try #require(h.model.bots.first { $0.id == "mail" })
+        let health = try #require(h.model.bots.first { $0.id == "health" })
+        #expect(!h.model.isWorking(mail) && !h.model.isWorking(health))
+        // Mail starts replying, then the person opens another bot.
+        await h.connection.emit("session.busy", payload: ["busy": .bool(true)])
+        #expect(await Self.waitUntil { h.model.isWorking(mail) })
+        try await h.open("health")
+        #expect(h.model.isWorking(mail) && !h.model.isWorking(health))
+        var redraw = false
+        withObservationTracking { _ = h.model.isWorking(mail) } onChange: { redraw = true }
+        await h.connection.emit("session.idle")
+        #expect(await Self.waitUntil { !h.model.isWorking(mail) })
+        #expect(redraw)
         try await h.cleanup()
     }
 

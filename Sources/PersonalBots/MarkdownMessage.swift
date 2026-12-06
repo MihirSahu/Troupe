@@ -5,7 +5,8 @@ struct MarkdownMessage: View, Equatable {
     var body: some View {
         MarkdownBlocks(blocks: MarkdownDocument(text).blocks)
             .tint(Palette.link)
-            .textSelection(.enabled)
+            // No text selection: long-press (right-click on a Mac) opens the reply's details,
+            // and a Mac's text menu would replace that menu.
     }
 }
 

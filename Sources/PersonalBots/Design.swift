@@ -167,34 +167,49 @@ struct IdentityFace: View {
 
 struct BotThinkingIndicator: View {
     let bot: Bot
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .callout) private var faceSize = 24.0
-    @State private var visible = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Group {
-                if reduceMotion || scenePhase != .active || !visible {
-                    IdentityFace(bot: bot, size: faceSize)
-                } else {
-                    IdentityFace(bot: bot, size: faceSize)
-                        .phaseAnimator([false, true]) { face, raised in
-                            face
-                                .rotationEffect(.degrees(raised ? 8 : -8))
-                                .scaleEffect(raised ? 1.04 : 0.96)
-                                .offset(y: raised ? -2 : 1)
-                        } animation: { _ in .easeInOut(duration: 0.8) }
-                }
-            }.frame(width: faceSize + 6, height: faceSize + 6)
-                // Keep the portrait's local animation separate from its row's
-                // position when the sidebar or conversation width changes.
-                .geometryGroup()
+            IdentityFace(bot: bot, size: faceSize)
+                .thinking(true)
+                .frame(width: faceSize + 6, height: faceSize + 6)
             Text("Thinking…").font(.callout).foregroundStyle(Palette.secondary)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(bot.name) is thinking")
         .accessibilityIdentifier("bot-thinking")
+    }
+}
+
+extension View {
+    /// Gently rocks a bot's face while it works, unless Reduce Motion is on.
+    func thinking(_ active: Bool) -> some View { modifier(ThinkingRock(active: active)) }
+}
+
+private struct ThinkingRock: ViewModifier {
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var visible = false
+
+    func body(content: Content) -> some View {
+        Group {
+            if !active || reduceMotion || scenePhase != .active || !visible {
+                content
+            } else {
+                content
+                    .phaseAnimator([false, true]) { face, raised in
+                        face
+                            .rotationEffect(.degrees(raised ? 8 : -8))
+                            .scaleEffect(raised ? 1.04 : 0.96)
+                            .offset(y: raised ? -2 : 1)
+                    } animation: { _ in .easeInOut(duration: 0.8) }
+            }
+        }
+        // Keep the portrait's local animation separate from its row's
+        // position when the sidebar or conversation width changes.
+        .geometryGroup()
         .onAppear { visible = true }
         .onDisappear { visible = false }
     }
@@ -205,12 +220,14 @@ struct BotThinkingIndicator: View {
 struct PinnedBotLabel: View {
     let bot: Bot
     var unread = false
+    var working = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption) private var labelWidth = 75.0
 
     var body: some View {
         VStack(spacing: 9) {
             BotFace(color: bot.color, shape: bot.shape, size: 58)
+                .thinking(working)
                 .overlay(alignment: .bottomTrailing) {
                     if unread {
                         Circle().fill(.blue).frame(width: 9, height: 9)
@@ -328,6 +345,7 @@ struct RoundControl: View {
 struct BotRow: View {
     var bot: Bot
     var unread: Bool
+    var working = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var nameSize = 18.0
     @ScaledMetric(relativeTo: .callout) private var previewSize = 16.0
@@ -335,6 +353,7 @@ struct BotRow: View {
     var body: some View {
         HStack(spacing: 14) {
             BotFace(color: bot.color, shape: bot.shape)
+                .thinking(working)
                 .overlay(alignment: .bottomTrailing) { if unread { Circle().fill(.blue).frame(width: 9, height: 9).overlay(Circle().stroke(Palette.canvas, lineWidth: 2)) } }
             VStack(alignment: .leading, spacing: 6) {
                 if typeSize.isAccessibilitySize {
@@ -346,13 +365,13 @@ struct BotRow: View {
                         if bot.lastActive > 0 { Text(timestamp).font(.system(size: dateSize)).foregroundStyle(Palette.secondary).lineLimit(1).layoutPriority(1) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text(bot.displayPreview).font(.system(size: previewSize)).foregroundStyle(Palette.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                Text(working ? "Thinking…" : bot.displayPreview).font(.system(size: previewSize)).foregroundStyle(Palette.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 15).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(unread ? "Unread" : "")
+        .accessibilityValue(botListStatus(unread: unread, working: working))
     }
     private var timestamp: String {
         let date = Date(timeIntervalSince1970: bot.lastActive)
@@ -361,4 +380,9 @@ struct BotRow: View {
         if Date().timeIntervalSince(date) < 6 * 86400 { return date.formatted(.dateTime.weekday(.wide)) }
         return date.formatted(.dateTime.month(.abbreviated).day())
     }
+}
+
+/// What VoiceOver says about a bot in the list, after its name and preview.
+func botListStatus(unread: Bool, working: Bool) -> String {
+    [working ? "Thinking" : nil, unread ? "Unread" : nil].compactMap { $0 }.joined(separator: ", ")
 }

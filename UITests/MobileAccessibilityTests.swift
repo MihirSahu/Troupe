@@ -73,23 +73,28 @@ final class MobileAccessibilityTests: XCTestCase {
         keepScreenshot("Roster accessibility", app: app)
     }
 
-    @MainActor func testReplyActionsExposeFullTouchTargets() throws {
-        let app = launch(connected: true)
+    @MainActor func testLongPressOpensReplyDetailsWithActions() throws {
+        // The recovery sample conversation has a finished reply.
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--interaction-test", "--ui-test-recovery"]
+        app.launch()
         let bot = app.buttons["bot-health"]
         XCTAssertTrue(bot.waitForExistence(timeout: 5))
         bot.tap()
-        XCTAssertTrue(app.staticTexts["Recovered without replaying."].waitForExistence(timeout: 5))
-        let copy = app.buttons["Copy reply"]
-        let share = app.buttons["Share reply"]
-        for control in [copy, share] {
-            XCTAssertTrue(control.isHittable)
-            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
-        }
+        let reply = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Recovered without replaying.")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Copy reply"].exists)
+        XCTAssertFalse(app.buttons["Share reply"].exists)
+        XCTAssertFalse(app.buttons["report-reply-concern"].exists)
+        reply.press(forDuration: 1)
+        let copy = app.buttons["reply-copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["report-reply-concern"].isHittable)
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .hitRegion])
-        copy.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 2))
-        keepScreenshot("Reply actions and copy feedback", app: app)
+        keepScreenshot("Reply details", app: app)
+        copy.tap()
+        XCTAssertTrue(copy.waitForNonExistence(timeout: 3))
     }
 
     @MainActor func testSharingAndHelpRemainReachableAtLargestTextSize() throws {

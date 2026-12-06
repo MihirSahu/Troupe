@@ -20,10 +20,10 @@ struct RosterView: View {
                         HStack(alignment: .top, spacing: 30) {
                             ForEach(visible.filter(\.isPinned)) { bot in
                                 Button { open(bot) } label: {
-                                    PinnedBotLabel(bot: bot, unread: model.unread(bot))
+                                    PinnedBotLabel(bot: bot, unread: model.unread(bot), working: model.isWorking(bot))
                                 }.buttonStyle(BotPressStyle()).accessibilityLabel("Open \(bot.name)")
                                     .accessibilityIdentifier("bot-\(bot.id)")
-                                    .accessibilityValue(model.unread(bot) ? "Unread" : "")
+                                    .accessibilityValue(botListStatus(unread: model.unread(bot), working: model.isWorking(bot)))
                                     .contextMenu { botActions(bot) }
                             }
                         }.padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 15)
@@ -44,7 +44,7 @@ struct RosterView: View {
                     }.padding(.top, 40)
                 } else if visible.isEmpty { ContentUnavailableView.search(text: search).padding(.top, 40) }
                 ForEach(visible.filter { !search.isEmpty || !$0.isPinned }) { bot in
-                    Button { open(bot) } label: { BotRow(bot: bot, unread: model.unread(bot)) }
+                    Button { open(bot) } label: { BotRow(bot: bot, unread: model.unread(bot), working: model.isWorking(bot)) }
                         .buttonStyle(BotPressStyle()).padding(.horizontal, 20)
                         .accessibilityIdentifier("bot-\(bot.id)")
                         .contextMenu { botActions(bot) }

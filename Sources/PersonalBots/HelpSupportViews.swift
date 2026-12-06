@@ -48,7 +48,7 @@ struct HelpAboutView: View {
                 Link("Privacy questions", destination: AppContact.emailURL(for: .privacy))
                 Text(AppContact.email).textSelection(.enabled)
                 Link("Publisher website", destination: AppContact.website)
-                Text("Email links open your email app without attaching chats or reports. If no email app is configured, copy the address above. To report a concerning reply, use its flag button, review a local report, and choose whether to export and email it.")
+                Text("Email links open your email app without attaching chats or reports. If no email app is configured, copy the address above. To report a concerning reply, long-press it (on a Mac, right-click and choose Reply details), choose Report a concern, review a local report, and choose whether to export and email it.")
                     .font(.footnote).foregroundStyle(.secondary)
                 NavigationLink("Prepare support report") { SupportReportView(model: model) }
                     .accessibilityIdentifier("help-support-report")

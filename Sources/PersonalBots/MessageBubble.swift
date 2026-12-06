@@ -9,11 +9,7 @@ import AppKit
 struct MessageBubble: View {
     let message: ChatMessage
     var streaming = false
-    @State private var copied = false
-    @State private var copyID: UUID?
-    @State private var copyCount = 0
-    @State private var reportedReply: ReportedReply?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showingDetails = false
 
     var body: some View {
         HStack {
@@ -22,101 +18,25 @@ struct MessageBubble: View {
                 if !["user", "assistant"].contains(message.role) {
                     Text(message.role.capitalized).font(.caption).foregroundStyle(Palette.secondary)
                 }
-                messageText
-                if message.role == "assistant", let executedModel = message.executedModel, !streaming {
-                    Text(executedModel + (message.executedProvider.map { " · " + $0 } ?? ""))
-                        .font(.caption).foregroundStyle(Palette.secondary).textSelection(.enabled)
-                        .accessibilityLabel("Answered by \(executedModel)")
-                }
-                if message.role == "assistant", !message.text.isEmpty, !streaming {
-                    HStack(spacing: 0) {
-                        Button {
-                            #if os(iOS)
-                            UIPasteboard.general.string = message.text
-                            #else
-                            NSPasteboard.general.clearContents()
-                            guard NSPasteboard.general.setString(message.text, forType: .string) else { return }
-                            #endif
-                            copied = true
-                            copyID = UUID()
-                            copyCount &+= 1
-                        } label: {
-                            Label {
-                                Text(copied ? "Copied" : "Copy reply")
-                            } icon: {
-                                ZStack {
-                                    Image(systemName: "doc.on.doc").opacity(copied ? 0 : 1)
-                                    Image(systemName: "checkmark").opacity(copied ? 1 : 0)
-                                }.animation(reduceMotion ? nil : BotMotion.feedback(duration: 0.15), value: copied)
-                            }.frame(minWidth: replyControlSize, minHeight: replyControlSize)
-                                .contentShape(Rectangle())
-                        }
-                            #if os(iOS)
-                            .sensoryFeedback(.success, trigger: copyCount)
-                            #else
-                            .help(copied ? "Copied" : "Copy reply")
-                            #endif
-                            .task(id: copyID) {
-                                guard let copyID else { return }
-                                do { try await Task.sleep(for: .seconds(1.5)) }
-                                catch { return }
-                                guard !Task.isCancelled, self.copyID == copyID else { return }
-                                copied = false
-                                self.copyID = nil
-                            }
-                        ShareLink(item: message.text) {
-                            Label("Share reply", systemImage: "square.and.arrow.up")
-                                .frame(minWidth: replyControlSize, minHeight: replyControlSize)
-                                .contentShape(Rectangle())
-                        }
-                            #if os(macOS)
-                            .help("Share reply")
-                            #endif
-                        Button { prepareConcern() } label: {
-                            Label("Report a concern", systemImage: "flag")
-                                .frame(minWidth: replyControlSize, minHeight: replyControlSize)
-                                .contentShape(Rectangle())
-                        }
-                            .accessibilityIdentifier("report-reply-concern")
-                            #if os(macOS)
-                            .help("Report a concern")
-                            #endif
-                    }
-                    .labelStyle(.iconOnly).font(.subheadline).foregroundStyle(Palette.secondary)
-                    .buttonStyle(BotPressStyle()).padding(.leading, replyControlInset)
+                if hasDetails {
+                    messageText
+                        .contentShape(Rectangle())
+                        #if os(iOS)
+                        .onLongPressGesture { showingDetails = true }
+                        #else
+                        .contextMenu { Button("Reply details…", systemImage: "info.circle") { showingDetails = true } }
+                        #endif
+                        .accessibilityAction(named: "Reply details") { showingDetails = true }
+                } else {
+                    messageText
                 }
             }
             if message.role != "user" { Spacer(minLength: 0) }
         }
-        #if os(macOS)
-        .contextMenu { if canUseReplyActions { desktopReplyActions } }
-        #endif
-        .onChange(of: message.text) { _, _ in copied = false; copyID = nil }
-        .onDisappear { copied = false; copyID = nil }
-        .sheet(item: $reportedReply) { selected in ContentConcernView(reply: selected.text) }
+        .sheet(isPresented: $showingDetails) { ReplyDetailsView(message: message) }
     }
 
-    private var replyControlSize: CGFloat {
-        #if os(macOS)
-        28
-        #else
-        44
-        #endif
-    }
-
-    private struct ReportedReply: Identifiable {
-        let id = UUID()
-        let text: String
-    }
-
-    private func prepareConcern() { reportedReply = ReportedReply(text: message.text) }
-    private var replyControlInset: CGFloat {
-        #if os(macOS)
-        -6
-        #else
-        -12
-        #endif
-    }
+    private var hasDetails: Bool { message.role == "assistant" && !message.text.isEmpty && !streaming }
 
     @ViewBuilder private var messageText: some View {
         #if os(macOS)
@@ -140,23 +60,68 @@ struct MessageBubble: View {
             Text(message.text).textSelection(.enabled)
             #endif
         } else {
-            // Copy feedback and other row state do not change the Markdown input.
             MarkdownMessage(text: message.text).equatable()
         }
     }
+}
 
-    #if os(macOS)
-    private var canUseReplyActions: Bool { message.role == "assistant" && !message.text.isEmpty && !streaming }
+/// A reply's time and model, with copy and report actions.
+struct ReplyDetailsView: View {
+    let message: ChatMessage
+    @Environment(\.dismiss) private var dismiss
+    @State private var reporting = false
+    @State private var copies = 0
 
-    @ViewBuilder private var desktopReplyActions: some View {
-        Button("Copy reply", systemImage: "doc.on.doc") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(message.text, forType: .string)
+    var body: some View {
+        NavigationStack {
+            Form {
+                if message.sentAt != nil || message.executedModel != nil {
+                    Section {
+                        if let sentAt = message.sentAt {
+                            LabeledContent("Time", value: Date(timeIntervalSince1970: sentAt).formatted(date: .abbreviated, time: .shortened))
+                        }
+                        if let model = message.executedModel {
+                            LabeledContent("Model", value: model)
+                            if let provider = message.executedProvider { LabeledContent("Provider", value: provider) }
+                        }
+                    }
+                }
+                Section {
+                    Button("Copy reply", systemImage: "doc.on.doc", action: copy)
+                        .accessibilityIdentifier("reply-copy")
+                    Button("Report a concern", systemImage: "flag") { reporting = true }
+                        .accessibilityIdentifier("report-reply-concern")
+                }
+            }
+            #if os(macOS)
+            .formStyle(.grouped)
+            #endif
+            .accessibilityIdentifier("reply-details")
+            .navigationTitle("Reply")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        ShareLink(item: message.text) { Label("Share reply", systemImage: "square.and.arrow.up") }
-        Button("Report a concern", systemImage: "flag") { prepareConcern() }
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        .sensoryFeedback(.success, trigger: copies)
+        #else
+        .frame(width: 420, height: 300)
+        #endif
+        .sheet(isPresented: $reporting) { ContentConcernView(reply: message.text) }
     }
-    #endif
+
+    private func copy() {
+        #if os(iOS)
+        UIPasteboard.general.string = message.text
+        #else
+        NSPasteboard.general.clearContents()
+        guard NSPasteboard.general.setString(message.text, forType: .string) else { return }
+        #endif
+        copies &+= 1
+        dismiss()
+    }
 }
 
 #if os(macOS)
