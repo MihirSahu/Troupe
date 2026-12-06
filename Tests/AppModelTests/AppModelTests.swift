@@ -203,11 +203,12 @@ private actor FakeConnection: HermesConnection {
         try await h.cleanup()
     }
 
-    @Test(arguments: [false, true])
-    func `relaunch reads saved login once and reconnects using only session memory`(_ activateScene: Bool) async throws {
+    // HTTP signs in and reconnects the same way as HTTPS.
+    @Test(arguments: [false, true], ["https://fixture.invalid", "http://fixture.invalid:9120"])
+    func `relaunch reads saved login once and reconnects using only session memory`(_ activateScene: Bool, _ address: String) async throws {
         let h = try Harness()
         let store = LocalStore(directory: h.directory)
-        store.content.profile = ServerProfile(url: "https://fixture.invalid", username: "fixture")
+        store.content.profile = ServerProfile(url: address, username: "fixture")
         store.content.aiSharingConsent = try AISharingConsent(profile: store.content.profile)
         try store.save()
         h.saved = SavedCredential(username: "fixture", password: "fixture")

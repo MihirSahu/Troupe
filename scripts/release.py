@@ -294,19 +294,6 @@ def mac_candidate_action(args):
         complete_mac_download(directory, state, download)
 
 
-def development_http_hosts():
-    """Private HTTP hosts for Debug/Private builds, from an ignored local file."""
-    path = ROOT / "Config/development.local.json"
-    if not path.is_file():
-        return []
-    config = json.loads(path.read_text())
-    hosts = config.get("httpHosts", []) if isinstance(config, dict) else None
-    if not isinstance(hosts, list) or not all(isinstance(host, str) and re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)*", host) for host in hosts):
-        raise ReleaseError("Config/development.local.json: httpHosts must list lowercase hostnames without a scheme or port")
-    # Loopback is already allowed, and its names are not private.
-    return [host for host in hosts if host not in {"localhost", "127.0.0.1"}]
-
-
 def prepare(args):
     # Generate under .build so local Xcode signing settings and checked-in plists
     # are never overwritten. Version overrides affect only this generated project.
@@ -316,27 +303,18 @@ def prepare(args):
     base = spec["settings"]["base"]
     base["MARKETING_VERSION"] = version(args.version or str(base["MARKETING_VERSION"]))
     base["CURRENT_PROJECT_VERSION"] = build_number(args.build_number or str(base["CURRENT_PROJECT_VERSION"]))
-    flavor = getattr(args, "flavor", "public")
-    suffix = "-private" if flavor == "private" else ""
-    output = ROOT / ".build/releases" / f'{base["MARKETING_VERSION"]}-{base["CURRENT_PROJECT_VERSION"]}{suffix}'
+    output = ROOT / ".build/releases" / f'{base["MARKETING_VERSION"]}-{base["CURRENT_PROJECT_VERSION"]}'
     project = getattr(args, "output", None) or output / "project"
     project = project.resolve()
     if project == ROOT:
         raise ReleaseError("choose an isolated project directory; the existing root Xcode project is preserved")
     project.mkdir(parents=True, exist_ok=True)
-    hosts = development_http_hosts()
+    if (ROOT / "Config/development.local.json").is_file():
+        print("Note: Config/development.local.json is no longer used; every build accepts HTTP. You can delete it.")
     for target in spec["targets"].values():
-        for name, settings in target.get("settings", {}).get("configs", {}).items():
-            if "INFOPLIST_FILE" in settings:
-                source = ROOT / settings["INFOPLIST_FILE"]
-                if hosts and name in {"Debug", "Private"}:
-                    info = plistlib.loads(source.read_bytes())
-                    info["TroupeDevelopmentHTTPHosts"] = hosts + info["TroupeDevelopmentHTTPHosts"]
-                    info["NSAppTransportSecurity"] = {"NSExceptionDomains": {host: {
-                        "NSExceptionAllowsInsecureHTTPLoads": True, "NSIncludesSubdomains": False} for host in hosts}}
-                    source = project / source.name
-                    source.write_bytes(plistlib.dumps(info))
-                settings["INFOPLIST_FILE"] = str(source)
+        settings = target.get("settings", {}).get("base", {})
+        if "INFOPLIST_FILE" in settings:
+            settings["INFOPLIST_FILE"] = str(ROOT / settings["INFOPLIST_FILE"])
     spec_path = project / "project.json"
     spec_path.write_text(json.dumps(spec, indent=2) + "\n")
     run(["xcodegen", "generate", "--spec", spec_path, "--project-root", ROOT,
@@ -361,16 +339,19 @@ def profile_summary(profile, now=None):
     return kind
 
 
-def inspect_app(app, require_signature=False, flavor="public"):
+def require_network_access(info):
+    """Every build connects to HTTP servers, including ones on the local network."""
+    if info.get("NSAppTransportSecurity") != {"NSAllowsArbitraryLoads": True} or not info.get("NSLocalNetworkUsageDescription"):
+        raise ReleaseError("app must allow HTTP servers and explain local network access")
+
+
+def inspect_app(app, require_signature=False):
     mac = (app / "Contents/Info.plist").is_file()
     info_path = app / ("Contents/Info.plist" if mac else "Info.plist")
     if not info_path.is_file():
         raise ReleaseError("app has no Info.plist")
     info = plistlib.loads(info_path.read_bytes())
-    if info.get("TroupeBuildFlavor") != flavor:
-        raise ReleaseError(f"expected a {flavor} build; private artifacts require explicit --flavor private")
-    if flavor == "public" and (info.get("NSAppTransportSecurity") or info.get("TroupeDevelopmentHTTPHosts")):
-        raise ReleaseError("public app contains a development HTTP exception")
+    require_network_access(info)
     platform = "mac" if mac else "ios"
     if (info.get("CFBundleIdentifier") != IDENTIFIERS[platform]
             or info.get("CFBundleDisplayName") != "Troupe"
@@ -397,11 +378,9 @@ def inspect_app(app, require_signature=False, flavor="public"):
     if not executable.is_file():
         raise ReleaseError("app executable is missing")
     binary = executable.read_bytes()
-    if flavor == "public":
-        # Tailscale names are private even when the ignored local host list is absent.
-        if (re.search(rb"[a-z0-9-]+\.ts\.net", binary, re.I)
-                or any(host.encode() in binary for host in development_http_hosts())):
-            raise ReleaseError("personal server hostname found in public executable")
+    # Tailscale names are private.
+    if re.search(rb"[a-z0-9-]+\.ts\.net", binary, re.I):
+        raise ReleaseError("personal server hostname found in executable")
     for flag in (b"--render-preview", b"--interaction-test", b"--screenshot-screen"):
         if flag in binary:
             raise ReleaseError(f"Debug launch route present: {flag.decode()}")
@@ -432,10 +411,10 @@ def extract_ipa(archive, destination):
                 file.chmod(0o755 if entry.external_attr >> 16 & 0o111 else 0o644)
 
 
-def inspect_artifact(path, require_signature=False, flavor="public"):
+def inspect_artifact(path, require_signature=False):
     path = path.resolve()
     if path.suffix == ".app" and path.is_dir():
-        return inspect_app(path, require_signature, flavor)
+        return inspect_app(path, require_signature)
     if path.suffix == ".xcarchive" and path.is_dir():
         apps = list((path / "Products/Applications").glob("*.app"))
     elif path.suffix == ".ipa" and path.is_file():
@@ -445,12 +424,12 @@ def inspect_artifact(path, require_signature=False, flavor="public"):
             apps = list((destination / "Payload").glob("*.app"))
             if len(apps) != 1:
                 raise ReleaseError("IPA must contain exactly one app")
-            return inspect_app(apps[0], require_signature=True, flavor=flavor)
+            return inspect_app(apps[0], require_signature=True)
     else:
         raise ReleaseError("expected an .app, .xcarchive, or .ipa")
     if len(apps) != 1:
         raise ReleaseError("archive must contain exactly one app")
-    return inspect_app(apps[0], require_signature, flavor)
+    return inspect_app(apps[0], require_signature)
 
 
 def main(argv=None):
@@ -467,12 +446,9 @@ def main(argv=None):
     mac_archive = commands.add_parser("mac-archive", help="archive/export a public universal Mac app with an installed Developer ID identity")
     mac_archive.add_argument("--team", required=True)
     mac_archive.add_argument("--identity", required=True, help="full Developer ID Application certificate name or SHA-1 fingerprint")
-    mac_archive.set_defaults(flavor="public")
     for command in (build, archive, project, mac_archive):
         command.add_argument("--version", type=version)
         command.add_argument("--build-number", type=build_number)
-    for command in (build, archive, project):
-        command.add_argument("--flavor", choices=["public", "private"], default="public")
     mac_verify = commands.add_parser("mac-verify", help="verify Developer ID, timestamp, entitlements, and universal architectures")
     mac_verify.add_argument("app", type=Path)
     mac_verify.add_argument("--notarized", action="store_true")
@@ -492,25 +468,21 @@ def main(argv=None):
     export.add_argument("archive", type=Path)
     export.add_argument("--team", required=True)
     export.add_argument("--method", choices=["debugging", "app-store-connect"], default="debugging")
-    export.add_argument("--flavor", choices=["public", "private"], default="public")
     verify = commands.add_parser("verify", help="verify product metadata, resources, and profile expiry")
     verify.add_argument("artifact", type=Path)
     verify.add_argument("--require-signature", action="store_true")
-    verify.add_argument("--flavor", choices=["public", "private"], default="public")
     args = parser.parse_args(argv)
     if args.command == "check":
         subprocess.run(["bash", str(ROOT / "scripts/check-native.sh")], check=True)
     elif args.command.startswith("mac-"):
         mac_action(args)
     elif args.command == "verify":
-        inspect_artifact(args.artifact, args.require_signature, args.flavor)
+        inspect_artifact(args.artifact, args.require_signature)
     elif args.command == "export":
         archive_path = args.archive.resolve()
         if archive_path.suffix != ".xcarchive":
             raise ReleaseError("export requires an .xcarchive")
-        if args.method == "app-store-connect" and args.flavor != "public":
-            raise ReleaseError("private builds cannot be exported for the App Store")
-        kind = inspect_artifact(archive_path, require_signature=True, flavor=args.flavor)
+        kind = inspect_artifact(archive_path, require_signature=True)
         if args.method == "app-store-connect" and kind != "App Store":
             raise ReleaseError("App Store export requires an App Store distribution archive; create one with --signing distribution")
         output = archive_path.parent / f"{archive_path.stem}-export-{args.method}"
@@ -525,10 +497,10 @@ def main(argv=None):
         ipa = list(output.glob("*.ipa"))
         if len(ipa) != 1:
             raise ReleaseError("export did not produce exactly one IPA")
-        inspect_artifact(ipa[0], require_signature=True, flavor=args.flavor)
+        inspect_artifact(ipa[0], require_signature=True)
     else:
         output, project = prepare(args)
-        configuration = "Private" if args.flavor == "private" else "Release"
+        configuration = "Release"
         if args.command == "project":
             return
         if args.command == "build":
@@ -541,10 +513,8 @@ def main(argv=None):
                      "-configuration", configuration, "-destination", destination, "-derivedDataPath", derived,
                      "CODE_SIGNING_ALLOWED=NO", *architectures, "build"], output / f"{platform}-build.log")
                 product = configuration + ("-iphonesimulator" if platform == "ios" else "")
-                inspect_app(derived / "Build/Products" / product / "Troupe.app", flavor=args.flavor)
+                inspect_app(derived / "Build/Products" / product / "Troupe.app")
         else:
-            if args.signing == "distribution" and args.flavor != "public":
-                raise ReleaseError("distribution archives must use the public flavor")
             archive_path = output / f"Troupe-{args.signing}.xcarchive"
             if archive_path.exists():
                 raise ReleaseError(f"archive already exists; choose a new build number: {archive_path}")
@@ -554,7 +524,7 @@ def main(argv=None):
                  "-derivedDataPath", output / "device", "-archivePath", archive_path,
                  f"DEVELOPMENT_TEAM={args.team}", "CODE_SIGN_STYLE=Automatic", f"CODE_SIGN_IDENTITY={identity}",
                  "archive"], output / "archive.log")
-            inspect_artifact(archive_path, require_signature=True, flavor=args.flavor)
+            inspect_artifact(archive_path, require_signature=True)
 
 
 if __name__ == "__main__":

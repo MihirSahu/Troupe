@@ -59,7 +59,7 @@ public enum BotsError: LocalizedError, Equatable {
     case invalidAddress, disconnected, unsupported, unsupportedModelSelection, unavailableModel, unsupportedAuthentication, invalidResponse, invalidAttachment, authentication, signInRejected, sessionRejected, http(Int), rpc(Int, String), uncertain, canonicalConflict, missingConversation
     public var errorDescription: String? {
         switch self {
-        case .invalidAddress: return "Use your Hermes HTTPS address without credentials, a query, or a fragment in the URL. Other remote HTTP addresses are not supported."
+        case .invalidAddress: return "Check the server address. It should start with https:// or http://, name a server, and leave out any username, password, or text after ? or #."
         case .disconnected: return "The connection to Hermes closed. Reconnect to check the current state."
         case .unsupported: return "This Hermes server does not support the required bot features. Check its version before upgrading."
         case .modelSelectionBusy: return "Wait for the current reply to finish, then change the conversation model."

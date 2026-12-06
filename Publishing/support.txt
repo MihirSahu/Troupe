@@ -9,8 +9,9 @@ What you need
 Troupe is an independent native client for your own compatible Hermes Bot Mode
 installation. It does not host bots, include model credits, or operate your
 server. The current native-gateway compatibility baseline is Hermes v0.23.3.
-Use the gateway-hosted Webapp's HTTPS base address and Hermes's built-in password
-login. Installing Hermes alone does not enable remote Webapp access. Other
+Use the gateway-hosted Webapp's base address and Hermes's built-in password
+login. HTTPS is recommended, because HTTP does not encrypt your password or chats.
+Installing Hermes alone does not enable remote Webapp access. Other
 versions need compatibility verification. For private servers, your device must
 already have access to the server's network.
 OAuth-only login and remote push notifications are not available in this release.
@@ -18,7 +19,7 @@ Troupe is not affiliated with or endorsed by Nous Research.
 
 Use case 1 - Someone else manages your Hermes server
 
-Ask the administrator for the HTTPS address of the gateway-hosted Webapp, your
+Ask the administrator for the address of the gateway-hosted Webapp, your
 password-login credentials, and any private-network access you need. The normal
 Webapp upstream port is 9120, often served through HTTPS on port 443. A legacy
 standalone dashboard may use 9119; that handler does not provide the native
@@ -63,9 +64,15 @@ using hermes config set. If the proxy is in another container or host, use the
 appropriate network/binding for it; its own loopback is not the Hermes server.
 Preserve API paths, cookies and query strings, support WebSocket upgrades at
 /api/ws, and allow streaming connections and base64 overhead for 12 MiB files.
-Restart the gateway after changing listener settings. The App Store build
-requires HTTPS, including for private servers. Troupe does not configure TLS,
-router forwarding, firewalls or network access for you.
+Restart the gateway after changing listener settings. Troupe does not
+configure TLS, router forwarding, firewalls or network access for you.
+
+On a trusted network or VPN such as Tailscale, you can use HTTP instead. Set
+webapp.host to 0.0.0.0, restrict the port to that network with the server's
+firewall, and enter the server's address with http:// and the Webapp port. HTTP
+doesn't encrypt your password or chats, so use it only on a network you trust or
+with a VPN such as Tailscale. Otherwise, something else at that address could
+receive your password. This needs Troupe 0.2.1 or later.
 
 For a proxy outside loopback, set dashboard.trusted_proxies to its actual IP
 or a bounded private network shared only with Hermes. This standard setting
@@ -114,7 +121,7 @@ the bots you intend to access.
 
 Connect and check your setup
 
-From the device that will run Troupe, open the HTTPS Webapp base address in a
+From the device that will run Troupe, open the Webapp base address in a
 browser, sign in and send a harmless message. In Troupe, open the profile
 circle, choose Connection, enter the same base address and password login,
 then tap Connect. The first connection to a server/account asks you to review
@@ -131,9 +138,9 @@ Selecting a model changes that conversation rather than the profile's default.
 
 Connection and server problems
 
-If you cannot connect, check the HTTPS address, device network access, gateway
-uptime, password provider and proxy WebSocket support. A public build rejects
-plain HTTP. If sign-in works but the model picker is unsupported, confirm the
+If you cannot connect, check the address, device network access, gateway
+uptime, password provider and proxy WebSocket support. The App Store version
+0.2.0 rejects HTTP addresses. If sign-in works but the model picker is unsupported, confirm the
 address reaches the Webapp gateway rather than a standalone dashboard and
 check the Hermes version. If replies fail after selecting a model, check that
 bot's provider login and model access. Repeated logouts after server restarts

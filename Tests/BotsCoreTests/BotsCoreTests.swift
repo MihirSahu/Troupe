@@ -32,7 +32,7 @@ final class BotsCoreTests: XCTestCase {
         XCTAssertEqual(try JSONValue.decode(source.data()), source)
     }
     func testAddressPolicyRejectsCredentialAndTransportLeaks() throws {
-        for address in ["http://home.example", "https://user:pass@host.example", "https://host.example?token=secret", "https://host.example#fragment", "file:///etc/passwd", "https://"] {
+        for address in ["https://user:pass@host.example", "https://host.example?token=secret", "https://host.example#fragment", "file:///etc/passwd", "https://"] {
             XCTAssertThrowsError(try AddressPolicy.normalize(address))
         }
         XCTAssertEqual(try AddressPolicy.normalize(" https://host.example/hermes/ ").absoluteString, "https://host.example/hermes")

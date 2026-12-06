@@ -43,6 +43,8 @@ public actor HermesTransport: HermesConnection {
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
+        // The plists allow HTTP, which also turns off ATS's TLS 1.2 minimum for HTTPS.
+        configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
         session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
     }
 

@@ -1,7 +1,6 @@
 name: PersonalBots
 configs:
   Debug: debug
-  Private: release
   Release: release
 options:
   bundleIdPrefix: com.personalbots
@@ -13,8 +12,8 @@ settings:
     SWIFT_VERSION: "5.9"
     SWIFT_STRICT_CONCURRENCY: complete
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "1200"
+    MARKETING_VERSION: "0.2.1"
+    CURRENT_PROJECT_VERSION: "1210"
 packages:
   PersonalBotsCore:
     path: .
@@ -38,13 +37,7 @@ targets:
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Attach a photo to a bot conversation.
         TARGETED_DEVICE_FAMILY: "1,2"
-      configs:
-        Debug:
-          INFOPLIST_FILE: Config/iOS-Info.plist
-        Private:
-          INFOPLIST_FILE: Config/iOS-Info.plist
-        Release:
-          INFOPLIST_FILE: Config/iOS-Release-Info.plist
+        INFOPLIST_FILE: Config/iOS-Info.plist
   PersonalBots-macOS:
     type: application
     platform: macOS
@@ -63,13 +56,9 @@ targets:
         ENABLE_APP_SANDBOX: YES
         ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
         ENABLE_USER_SELECTED_FILES: readwrite
+        INFOPLIST_FILE: Config/macOS-Info.plist
       configs:
-        Debug:
-          INFOPLIST_FILE: Config/macOS-Info.plist
-        Private:
-          INFOPLIST_FILE: Config/macOS-Info.plist
         Release:
-          INFOPLIST_FILE: Config/macOS-Release-Info.plist
           ENABLE_HARDENED_RUNTIME: YES
   PersonalBots-iOS-UITests:
     type: bundle.ui-testing

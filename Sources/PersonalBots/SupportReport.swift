@@ -24,7 +24,7 @@ struct AppInformation: Equatable {
 /// An allowlist of technical state, never a serialization of the model or logs.
 struct SupportReport: Equatable {
     enum Connection: String { case sample, notConfigured = "Not configured", disconnected, connecting, connected }
-    enum Address: String { case notConfigured = "Not configured", invalid, https = "HTTPS", httpException = "HTTP exception" }
+    enum Address: String { case notConfigured = "Not configured", invalid, https = "HTTPS", http = "HTTP" }
 
     let app: AppInformation
     let connection: Connection
@@ -68,7 +68,7 @@ extension AppModel {
 
         let address: SupportReport.Address
         if profile.url.isEmpty { address = .notConfigured }
-        else if let url = try? profile.validatedURL() { address = url.scheme == "https" ? .https : .httpException }
+        else if let url = try? profile.validatedURL() { address = url.scheme == "https" ? .https : .http }
         else { address = .invalid }
 
         return SupportReport(app: app, connection: connection, address: address,

@@ -115,27 +115,6 @@ private actor OnboardingConnection: HermesConnection {
         try await f.cleanup()
     }
 
-    @Test func `legacy private HTTP consent cannot authorize a public build connection`() async throws {
-        let f = try OnboardingFixture()
-        let address = "http://hermes.example.test:9119"
-        let data = try JSONSerialization.data(withJSONObject: [
-            "profile": ["name": "Private fixture", "url": address, "username": "fixture"],
-            "aiSharingConsent": ["serverURL": address, "username": "fixture", "version": AISharingConsent.currentVersion],
-            "drafts": ["saved": "Keep this draft"]
-        ])
-        let file = f.directory.appendingPathComponent("presentation.json")
-        try data.write(to: file)
-        f.saved[address] = SavedCredential(username: "fixture", password: "fixture-only")
-        let model = f.makeModel()
-        await model.launch()
-        #expect(!model.hasAISharingConsent)
-        #expect(throws: BotsError.invalidAddress) { try model.allowAISharing() }
-        await model.connect(password: "must-not-be-sent", remember: false)
-        #expect(f.transportsCreated == 0)
-        #expect(try Data(contentsOf: file) == data)
-        try await f.cleanup()
-    }
-
     @Test(arguments: [
         ServerProfile(url: "https://other.invalid/hermes", username: "fixture"),
         ServerProfile(url: "https://fixture.invalid/other", username: "fixture"),
@@ -373,6 +352,38 @@ private actor OnboardingConnection: HermesConnection {
         await f.model.connect(password: "fixture-only", remember: true)
         #expect(f.model.connectionIssue?.contains("server address and your network connection") == true)
         #expect(!f.model.connected && f.saved.isEmpty)
+        f.model.profile.name = "Renamed"
+        #expect(f.model.connectionIssue?.contains("server address and your network connection") == true)
+        f.model.profile.url = "https://other.invalid"
+        #expect(f.model.connectionIssue == AISharingConsent.requiredMessage)
+        f.model.profile.url = OnboardingFixture.profile.url
+        #expect(f.model.connectionIssue == nil)
+        f.model.profile.username = "another-account"
+        #expect(f.model.connectionIssue == AISharingConsent.requiredMessage)
+        f.model.profile.url = ""
+        #expect(f.model.connectionIssue == nil)
+        try await f.cleanup()
+    }
+
+    @Test func `an HTTP address that redirects suggests HTTPS`() async throws {
+        let f = try OnboardingFixture()
+        f.model.profile = ServerProfile(url: "http://fixture.invalid", username: "fixture")
+        try f.model.allowAISharing()
+        await f.connection.setFailure(.http(301))
+        await f.model.connect(password: "fixture-only", remember: false)
+        #expect(f.model.connectionIssue?.contains("try its https:// address") == true)
+        try await f.cleanup()
+    }
+
+    @Test func `an unreachable server mentions Local Network access`() async throws {
+        let f = try OnboardingFixture()
+        f.model.profile = ServerProfile(url: "http://192.168.1.10:9120", username: "fixture")
+        try f.model.allowAISharing()
+        await f.connection.setNetworkFailure()
+        await f.model.connect(password: "fixture-only", remember: false)
+        // macOS 14 has no Local Network setting to point to.
+        let setting = ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 15, minorVersion: 0, patchVersion: 0))
+        #expect(f.model.connectionIssue?.contains("If the server is on your local network") == setting)
         try await f.cleanup()
     }
 

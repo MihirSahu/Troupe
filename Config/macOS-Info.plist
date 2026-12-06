@@ -18,13 +18,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>TroupeBuildFlavor</key>
-	<string>private</string>
-	<key>TroupeDevelopmentHTTPHosts</key>
-	<array>
-		<string>localhost</string>
-		<string>127.0.0.1</string>
-		<string>[::1]</string>
-	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Troupe connects to your Hermes server when it’s on your local network.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

@@ -39,8 +39,7 @@ import BotsCore
     @Test(arguments: [
         ("", SupportReport.Address.notConfigured),
         ("https://fixture.invalid/path", .https),
-        ("http://localhost:9119", .invalid),
-        ("http://untrusted.invalid", .invalid),
+        ("http://fixture.invalid:9120", .http),
         ("not a URL", .invalid)
     ])
     func `address classification never includes the address`(_ value: String, _ expected: SupportReport.Address) {

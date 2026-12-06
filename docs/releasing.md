@@ -32,26 +32,24 @@ XcodeGen, and Xcode. It generates a separate project under
 the root Xcode project, tracked plists, signing settings, or version defaults.
 Logs and artifacts stay in that ignored directory.
 
-The project has three configurations. **Release** is the public shipping
-configuration: HTTPS only, no HTTP allowlist or personal-host ATS exception,
-and no personal hostname embedded in its executable. **Debug** and **Private**
-allow HTTP to loopback and to hosts listed in the ignored `Config/development.local.json`.
-Private uses Release optimization and excludes Debug fixture routes. Debug/Private
-use the existing `Config/iOS-Info.plist` and `Config/macOS-Info.plist` paths;
-Release uses the new `*-Release-Info.plist` files. Generation never rewrites these
-tracked plists. The core URL policy reads the allowlist from the signed bundle;
-importing a connection profile cannot change it.
+The project has two configurations. **Release** is the shipping configuration,
+with no personal hostname embedded in its executable and no Debug fixture routes.
+**Debug** is what Xcode runs on your devices. Both use `Config/iOS-Info.plist` and
+`Config/macOS-Info.plist`, so they share network settings, bundle IDs, Keychain
+service, and cache path. Generation never rewrites these tracked plists.
 
-Both flavors preserve the existing bundle IDs, Keychain service, and cache path.
-Installing a public build over an existing private installation keeps its cache,
-but a saved HTTP profile/permission cannot authorize a public connection. Set up
-an HTTPS endpoint and allow sharing for that address, or continue using Private.
+Apple requires a justification for `NSAllowsArbitraryLoads`. Include this in the App
+Review notes with every submission:
+
+> Troupe connects only to a Hermes server that the user hosts and whose address they
+> enter. Many of these servers are on a home network or VPN and only offer HTTP, so we
+> can't list their domains in advance. Troupe warns the user when an address uses HTTP.
 
 ```sh
 bash scripts/release.sh check
 bash scripts/release.sh build
 # Optional: version overrides affect only generated release outputs.
-bash scripts/release.sh build --platform ios --version 0.2.1 --build-number 1201
+bash scripts/release.sh build --platform ios --version 0.2.2 --build-number 1220
 ```
 
 `build` compiles unsigned Release apps for iOS Simulator and macOS; use
@@ -61,32 +59,21 @@ excluded development/configuration files, and absence of Debug launch routes.
 Mac builds include both Apple Silicon and Intel architectures. These builds do
 not install, run, or distribute either app.
 
-To build for a private HTTP server, opt in explicitly. Private outputs live in
-`.build/releases/<version>-<build>-private/` and cannot be exported for the App Store.
-
-```sh
-bash scripts/release.sh build --flavor private
-bash scripts/release.sh archive --flavor private --team 'YOUR_TEAM_ID' --build-number 1201
-bash scripts/release.sh export \
-  .build/releases/0.2.0-1201-private/Troupe-development.xcarchive \
-  --flavor private --team 'YOUR_TEAM_ID' --method debugging
-```
-
 For a locally signed iOS archive, supply your actual team ID. The default is
 development signing for registered-device testing. Distribution signing requires
 an installed Apple Distribution identity and matching App Store profile.
 
 ```sh
-bash scripts/release.sh archive --team 'YOUR_TEAM_ID' --build-number 1201
+bash scripts/release.sh archive --team 'YOUR_TEAM_ID' --build-number 1211
 bash scripts/release.sh export \
-  .build/releases/0.2.0-1201/Troupe-development.xcarchive \
+  .build/releases/0.2.1-1211/Troupe-development.xcarchive \
   --team 'YOUR_TEAM_ID' --method debugging
 
 # Separate App Store preparation, once distribution signing is configured:
 bash scripts/release.sh archive \
-  --team 'YOUR_TEAM_ID' --signing distribution --build-number 1202
+  --team 'YOUR_TEAM_ID' --signing distribution --build-number 1212
 bash scripts/release.sh export \
-  .build/releases/0.2.0-1202/Troupe-distribution.xcarchive \
+  .build/releases/0.2.1-1212/Troupe-distribution.xcarchive \
   --team 'YOUR_TEAM_ID' --method app-store-connect
 ```
 
@@ -98,8 +85,7 @@ failure requires fixing the local Xcode account, identity, or profile first.
 
 Use `release.sh verify PATH` for an existing `.app`, `.xcarchive`, or `.ipa`;
 add `--require-signature` for an app/archive. IPA verification always checks its
-signature. Add `--flavor private` when verifying a private artifact; the public
-verifier rejects private markers, HTTP exceptions, and personal hostname literals.
+signature. The verifier rejects personal hostname literals.
 Embedded profiles must be unexpired; a profile expiring within 48 hours
 prints a warning. The summary includes expiry, signing type, and registered-device
 count, without printing device IDs or the full profile. Verification compares
@@ -120,14 +106,14 @@ keys out of command examples, logs, and tracked files.
 bash scripts/release.sh mac-archive \
   --team 'YOUR_TEAM_ID' --identity 'FULL_DEVELOPER_ID_CERTIFICATE_NAME_OR_SHA1'
 bash scripts/release.sh mac-package \
-  .build/releases/0.2.0-1200/Troupe-mac-DeveloperID-export/Troupe.app
+  .build/releases/0.2.1-1210/Troupe-mac-DeveloperID-export/Troupe.app
 ```
 
-Archive/export uses public Release, manual Developer ID signing, a secure
+Archive/export uses Release, manual Developer ID signing, a secure
 timestamp, hardened runtime, and both `arm64` and `x86_64`. Verification requires
 the sandbox, outgoing-network, and user-selected-file entitlements and rejects
 debug/JIT/library-validation exceptions. `mac-package` copies the verified app
-into `.build/releases/0.2.0-1200/mac-download/staging/`, creates `submission.zip`, and
+into `.build/releases/0.2.1-1210/mac-download/staging/`, creates `submission.zip`, and
 records app/ZIP hashes in `state.json`. Existing destinations are not overwritten.
 Submission, status, and finalization commands hold an exclusive per-candidate
 OS lock, so overlapping commands cannot race the journal or submit twice. The
@@ -138,11 +124,11 @@ customers. Submit explicitly, check the saved job, and finalize after acceptance
 
 ```sh
 bash scripts/release.sh mac-notarize \
-  .build/releases/0.2.0-1200/mac-download --keychain-profile troupe-notary
+  .build/releases/0.2.1-1210/mac-download --keychain-profile troupe-notary
 bash scripts/release.sh mac-notary-status \
-  .build/releases/0.2.0-1200/mac-download --keychain-profile troupe-notary
+  .build/releases/0.2.1-1210/mac-download --keychain-profile troupe-notary
 bash scripts/release.sh mac-finalize \
-  .build/releases/0.2.0-1200/mac-download
+  .build/releases/0.2.1-1210/mac-download
 ```
 
 Submission returns a job ID rather than waiting indefinitely. Run the status
@@ -154,7 +140,7 @@ issue log. App/ZIP mutations require a new package.
 
 Finalization requires **Accepted** status. It staples and validates a temporary
 copy of the app, checks Gatekeeper, and creates a fresh ZIP containing that
-stapled copy: `Troupe-0.2.0-1200-mac.zip`, alongside `SHA256SUMS`. The submitted
+stapled copy: `Troupe-0.2.1-1210-mac.zip`, alongside `SHA256SUMS`. The submitted
 candidate remains unchanged so a failed finalization can be retried. Recovery
 also works if interruption happens after the ZIP is published:
 the helper records its verified hash first, publishes without overwriting an
@@ -175,10 +161,10 @@ download.
 ### Manual Troupe test before release
 
 Use the current source on a test installation and a test Hermes account with
-fictional conversations, files, and harmless tool permissions. Debug/Private
-and public Release use the same bundle identifiers and local storage, so
+fictional conversations, files, and harmless tool permissions. Debug and
+Release use the same bundle identifiers and local storage, so
 installing one over the other shares its existing app data. Record the device,
-OS, version/build, flavor, Hermes version, and any failed step; do not put
+OS, version/build, configuration, Hermes version, and any failed step; do not put
 credentials or private conversations in bug reports.
 
 **Prepare the phone build first.** In Xcode
@@ -189,9 +175,8 @@ use the existing release archive/export commands with a new build number once
 current local provisioning is available. No profile renewal, device registration,
 or Apple account change is performed by the offline release checker.
 
-Test public Release against HTTPS for the store release. Private HTTP
-servers are supported only by Debug/Private. A Debug run does not prove
-the shipping HTTPS policy or distribution signing; retain the public Release
+Test Release against an HTTPS and an HTTP address for the store release.
+A Debug run does not prove distribution signing; retain the Release
 build checks as a separate gate. A fresh Mac build can be run locally using
 `bash scripts/run-macos.sh --demo`; public download signing
 and notarization are separate.
@@ -201,7 +186,7 @@ and notarization are separate.
 | 0. Introduction | On an installation without completed onboarding, move forward/back through the three pages, swipe on iOS, and check large text and rotation. Close before finishing, then relaunch. Finally tap Get started and relaunch again; repeat after sign-out. | Unfinished onboarding returns. Completed onboarding stays hidden across relaunch/sign-out. Text scrolls and navigation stays reachable. The introduction grants no AI-sharing consent. |
 | 1. Offline setup | Before connecting, open Connection, the bundled privacy policy, Help, and sample preview. Check the installed version/build. | Policy, licenses, Help, and sample conversations work without server access or sharing consent. |
 | 2. Public links | Open Support website, Privacy policy on the web, and a support-email link. Return to Troupe. | Correct public pages open in the system handler. Email starts with only the fixed subject; it has no report, chat, password, or server data attached. Sending email is optional. |
-| 3. Address and consent | In an empty test setup, enter the server/account without allowing sharing; then grant consent. Check a plain HTTP address in public Release separately. | Connect requests permission before starting a connection; cancelling sends nothing and saves no consent. Public Release rejects HTTP, including private/loopback addresses. Debug/Private retains its exact configured exception. |
+| 3. Address and consent | In an empty test setup, enter the server/account without allowing sharing; then grant consent. Check a plain HTTP address in Release separately. | Connect requests permission before starting a connection; cancelling sends nothing and saves no consent. An HTTP address connects, and Connection warns that it isn't encrypted. |
 | 4. Login | With consent granted, try an incorrect password, then the correct one. Test with Remember login both off and on. Relaunch after a successful saved login. | Errors stay in setup and permit retry. Successful login loads the expected bots. Only a saved, consented account reconnects automatically. |
 | 5. Conversation | Send one uniquely labeled harmless message; watch streaming, leave/reopen the bot, and relaunch. | The same persistent conversation and exactly one sent message remain. Recent chats and drafts are readable offline. |
 | 6. Attachments | Cancel each picker; choose a small fictional file/photo; remove a staged attachment; try an unreadable or larger-than-12-MiB file. | Cancellation/rejection preserves the draft. Valid selection uploads immediately; removing it from the composer does not delete the server upload. |
@@ -222,7 +207,7 @@ The copyable App Store drafts live in `Publishing/app-store-metadata.json`. Git
 ignores that file, so copy `app-store-metadata.example.json` to create it. Validate/package them
 with `python3 scripts/prepare_submission.py`; use
 `--screenshots .build/app-store-midnight --output
-.build/submission-draft-0.2.0-1200` to create a fresh local package.
+.build/submission-draft-0.2.1-1210` to create a fresh local package.
 Choose a new output path on later runs. Text limits, screenshot dimensions/alpha,
 and file hashes are checked; visual approval, private reviewer access,
 questionnaires, and App Store Connect entry remain release decisions.

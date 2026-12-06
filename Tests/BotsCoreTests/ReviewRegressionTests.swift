@@ -91,40 +91,25 @@ struct WireReviewTests {
         #expect(!pending.isConfirmed(in: [ChatMessage(id: "old", role: "user", text: "pending message")]))
     }
 
-    @Test func `IPv6 loopback works without allowing external HTTP`() throws {
-        #expect(try AddressPolicy.normalize("http://[::1]:9119", allowingHTTPHosts: ["[::1]"]).scheme == "http")
-        #expect(throws: BotsError.self) { try AddressPolicy.normalize("http://[2001:db8::1]:9119") }
+    @Test(arguments: [
+        "http://hermes.example.test:9120", "http://hermes.example.ts.net:9120", "http://macmini:9120",
+        "http://192.168.1.10:9120", "http://[::1]:9120", "https://hermes.example.test"
+    ])
+    func `servers can use HTTP or HTTPS`(_ address: String) throws {
+        let url = try AddressPolicy.normalize(address + "/")
+        #expect(url.absoluteString == address)
+        #expect(try AddressPolicy.endpoint(url, "/api/auth/providers").absoluteString == address + "/api/auth/providers")
+    }
+
+    @Test func `HTTP hosts are saved in lowercase`() throws {
+        #expect(try AddressPolicy.normalize("http://MacMini:9120").absoluteString == "http://macmini:9120")
     }
 
     @Test(arguments: [
-        "http://hermes.example.test:9119",
-        "http://HERMES.EXAMPLE.TEST:9119/"
+        "http://admin:password@hermes.example.test", "http://hermes.example.test?token=fixture",
+        "http://hermes.example.test#fragment", "http://", "ws://hermes.example.test", "192.168.1.10:9120"
     ])
-    func `HTTP permits the exact private host and normalizes its ATS hostname`(_ address: String) throws {
-        let expected = "http://hermes.example.test:9119"
-        let url = try AddressPolicy.normalize(address, allowingHTTPHosts: ["hermes.example.test"])
-        #expect(url.absoluteString == expected)
-        #expect(try AddressPolicy.endpoint(url, "/api/auth/providers").absoluteString == expected + "/api/auth/providers")
-    }
-
-    @Test(arguments: [
-        "http://other.example.test:9119",
-        "http://hermes.example.test.evil.example:9119",
-        "http://sub.hermes.example.test:9119",
-        "http://hermes.example.test.:9119",
-        "http://100.64.0.10:9119",
-        "http://192.168.1.10:9119",
-        "http://admin:password@hermes.example.test:9119",
-        "http://hermes.example.test:9119?token=fixture"
-    ])
-    func `the private-host exception does not permit other HTTP destinations or URL credentials`(_ address: String) {
-        #expect(throws: BotsError.self) { try AddressPolicy.normalize(address, allowingHTTPHosts: ["hermes.example.test"]) }
-    }
-
-    @Test(arguments: ["http://hermes.example.test:9119", "http://localhost:9119", "http://127.0.0.1:9119", "http://[::1]:9119"])
-    func `public policy rejects every HTTP destination including private and loopback hosts`(_ address: String) {
-        #expect(throws: BotsError.invalidAddress) { try AddressPolicy.normalize(address, allowingHTTPHosts: []) }
-        #expect(AddressPolicy.developmentHTTPHosts.isEmpty)
+    func `addresses cannot carry credentials or extra text`(_ address: String) {
         #expect(throws: BotsError.invalidAddress) { try AddressPolicy.normalize(address) }
     }
 

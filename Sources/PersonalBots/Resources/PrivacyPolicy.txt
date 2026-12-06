@@ -1,6 +1,6 @@
 Troupe privacy policy
 
-Last updated: November 5, 2026
+Last updated: December 4, 2026
 
 Publisher: Mihir Sahu
 Contact: 2002mihir@gmail.com
@@ -32,10 +32,10 @@ those arrangements before connecting or sharing sensitive information.
 Files and photos upload when you select them, before you send a message.
 Removing an attachment from the composer does not delete the uploaded file
 from your server. Use your server and provider controls to manage their copies.
-The public release accepts HTTPS server addresses. Private or development
-builds may permit specifically configured HTTP addresses; their network
-protection depends on your environment. HTTPS protects transport to a server;
-it does not prevent that server or its configured providers from reading data.
+Troupe accepts HTTPS and HTTP server addresses. HTTP is not encrypted, so others
+on the network could read your password and chats. Use it only on a network you
+trust, or with a VPN. HTTPS protects transport to a server; it does not prevent
+that server or its configured providers from reading data.
 
 Your sharing choices
 

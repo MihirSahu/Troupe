@@ -19,9 +19,10 @@ no Troupe server in between.
 
 ## Connect to your server
 
-You need a Hermes server with Webapp enabled, password sign-in, and an HTTPS address
-your device can reach. Troupe is tested with Hermes v0.23.3. The
-[server setup guide](docs/server-setup.md) has the steps.
+You need a Hermes server with Webapp enabled, password sign-in, and an address your
+device can reach. HTTPS is recommended, because HTTP doesn't encrypt your password or
+chats. Troupe is tested with Hermes v0.23.3. The [server setup guide](docs/server-setup.md)
+has the steps.
 
 You can also open the sample preview in the app without a server.
 
@@ -47,8 +48,7 @@ open .build/development-project/PersonalBots.xcodeproj
 Select the **PersonalBots-iOS** scheme and a simulator, then run. To use your own
 device, choose your signing team and change the bundle identifier to your own.
 
-The [building guide](docs/building.md) covers signing and connecting to a server over
-plain HTTP while developing.
+The [building guide](docs/building.md) covers signing and other build options.
 
 ## Run the tests
 

@@ -25,6 +25,17 @@ struct ConnectionView: View {
         !model.connectionSettingsLocked && model.canAllowAISharing && !password.isEmpty
     }
 
+    private var addressNote: String {
+        if model.profile.usesHTTP {
+            return "HTTP doesn’t encrypt your password or chats. Use it only on a network you trust, or with a VPN such as Tailscale."
+        }
+        // Wait until the person leaves the field before calling the address invalid.
+        if focusedField != .address, !model.profile.url.isEmpty, (try? model.profile.validatedURL()) == nil {
+            return BotsError.invalidAddress.localizedDescription
+        }
+        return "Enter the address of your Hermes Webapp."
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -49,7 +60,7 @@ struct ConnectionView: View {
                         .textInputAutocapitalization(.never).keyboardType(.URL)
                         #endif
                 } header: { Text("Server") } footer: {
-                    Text("Enter the address of your Hermes Webapp.")
+                    Text(addressNote).accessibilityIdentifier("connection-address-note")
                 }
                 .disabled(model.connectionSettingsLocked)
                 Section("Account") {
@@ -69,7 +80,7 @@ struct ConnectionView: View {
                             #if os(iOS)
                             .textContentType(.password)
                             #endif
-                        Toggle("Remember login", isOn: $remember)
+                        Toggle("Remember login", isOn: $remember).tint(Palette.switchOn)
                     }.disabled(model.connectionSettingsLocked)
                     if !model.connected {
                         Button(action: requestConnection) {

@@ -301,48 +301,16 @@ release.main(["mac-notarize", str(directory), "--keychain-profile", "Fixture"])
             source.write_text("tracked project must stay unchanged\n")
             spec = {"settings": {"base": {"MARKETING_VERSION": "0.1.0", "CURRENT_PROJECT_VERSION": "1"}},
                     "packages": {"PersonalBotsCore": {"path": "."}},
-                    "targets": {"PersonalBots-iOS": {"settings": {"configs": {"Release": {"INFOPLIST_FILE": "Config/iOS-Info.plist"}}}}}}
+                    "targets": {"PersonalBots-iOS": {"settings": {"base": {"INFOPLIST_FILE": "Config/iOS-Info.plist"}}}}}
             args = argparse.Namespace(version="0.2.0", build_number="9")
             with patch.object(release, "ROOT", directory), patch.object(release, "run", return_value=json.dumps(spec).encode()):
                 output, project = release.prepare(args)
             generated = json.loads((project.parent / "project.json").read_text())
             self.assertEqual(output, directory / ".build/releases/0.2.0-9")
             self.assertEqual(generated["settings"]["base"]["CURRENT_PROJECT_VERSION"], "9")
-            self.assertEqual(generated["targets"]["PersonalBots-iOS"]["settings"]["configs"]["Release"]["INFOPLIST_FILE"], str(directory / "Config/iOS-Info.plist"))
+            self.assertEqual(generated["targets"]["PersonalBots-iOS"]["settings"]["base"]["INFOPLIST_FILE"], str(directory / "Config/iOS-Info.plist"))
             self.assertEqual(source.read_text(), "tracked project must stay unchanged\n")
             self.assertFalse((directory / "Config").exists())
-
-    def test_local_http_hosts_reach_private_builds_but_never_release(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary).resolve()
-            config = directory / "Config"
-            config.mkdir()
-            source = plistlib.dumps({"TroupeDevelopmentHTTPHosts": ["localhost"]})
-            (config / "iOS-Info.plist").write_bytes(source)
-            local = config / "development.local.json"
-            local.write_text('{"httpHosts": ["hermes.example.test"]}')
-            configs = {"Debug": {"INFOPLIST_FILE": "Config/iOS-Info.plist"}, "Private": {"INFOPLIST_FILE": "Config/iOS-Info.plist"},
-                       "Release": {"INFOPLIST_FILE": "Config/iOS-Release-Info.plist"}}
-            spec = {"settings": {"base": {"MARKETING_VERSION": "0.1.0", "CURRENT_PROJECT_VERSION": "1"}},
-                    "packages": {"PersonalBotsCore": {"path": "."}}, "targets": {"PersonalBots-iOS": {"settings": {"configs": configs}}}}
-            args = argparse.Namespace(version=None, build_number=None)
-            with patch.object(release, "ROOT", directory), patch.object(release, "run", return_value=json.dumps(spec).encode()):
-                _, project = release.prepare(args)
-                generated = json.loads((project.parent / "project.json").read_text())["targets"]["PersonalBots-iOS"]["settings"]["configs"]
-                for name in ("Debug", "Private"):
-                    info = plistlib.loads(Path(generated[name]["INFOPLIST_FILE"]).read_bytes())
-                    self.assertEqual(info["TroupeDevelopmentHTTPHosts"], ["hermes.example.test", "localhost"])
-                    self.assertEqual(list(info["NSAppTransportSecurity"]["NSExceptionDomains"]), ["hermes.example.test"])
-                self.assertEqual(generated["Release"]["INFOPLIST_FILE"], str(config / "iOS-Release-Info.plist"))
-                self.assertEqual((config / "iOS-Info.plist").read_bytes(), source)
-                local.write_text('{"httpHosts": ["macmini"]}')
-                self.assertEqual(release.development_http_hosts(), ["macmini"])
-                local.write_text('{"httpHosts": ["localhost", "127.0.0.1", "macmini"]}')
-                self.assertEqual(release.development_http_hosts(), ["macmini"])
-                for invalid in ('{"httpHosts": ["http://hermes.example.test:9119"]}', '["hermes.example.test"]'):
-                    local.write_text(invalid)
-                    with self.subTest(invalid=invalid), self.assertRaisesRegex(release.ReleaseError, "httpHosts"):
-                        release.prepare(args)
 
     def test_version_arguments_reject_paths_and_invalid_numbers(self):
         for value in (None, 1, "../1", "1.2", "1.2.3-beta", "01.2.3", "1.2.3\n"):
@@ -380,7 +348,8 @@ release.main(["mac-notarize", str(directory), "--keychain-profile", "Fixture"])
         resources.mkdir(parents=True)
         info = {"CFBundleIdentifier": release.IDENTIFIERS["mac" if mac else "ios"],
                 "CFBundleDisplayName": "Troupe", "CFBundleExecutable": "Troupe",
-                "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1", "TroupeBuildFlavor": "public"}
+                "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1",
+                "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}, "NSLocalNetworkUsageDescription": "Fixture"}
         (info_dir / "Info.plist").write_bytes(plistlib.dumps(info))
         binary_dir = info_dir / "MacOS" if mac else app
         binary_dir.mkdir(exist_ok=True)
@@ -424,33 +393,25 @@ release.main(["mac-notarize", str(directory), "--keychain-profile", "Fixture"])
 
     def test_xcode_debug_libraries_cannot_hide_fixture_routes_behind_a_launcher(self):
         for mac in (False, True):
-            for flavor in ("public", "private"):
-                with self.subTest(mac=mac, flavor=flavor), tempfile.TemporaryDirectory() as temporary:
-                    app, _, binary = self.fixture_app(Path(temporary), mac)
-                    info_path = app / ("Contents/Info.plist" if mac else "Info.plist")
-                    info = plistlib.loads(info_path.read_bytes())
-                    info["TroupeBuildFlavor"] = flavor
-                    info_path.write_bytes(plistlib.dumps(info))
-                    binary.write_bytes(b"Xcode debug launcher without fixture strings")
-                    binary.with_name("Troupe.debug.dylib").write_bytes(b"app code --interaction-test --screenshot-screen")
-                    with self.assertRaisesRegex(release.ReleaseError, "Debug.*library"):
-                        release.inspect_app(app, flavor=flavor)
+            with self.subTest(mac=mac), tempfile.TemporaryDirectory() as temporary:
+                app, _, binary = self.fixture_app(Path(temporary), mac)
+                binary.write_bytes(b"Xcode debug launcher without fixture strings")
+                binary.with_name("Troupe.debug.dylib").write_bytes(b"app code --interaction-test --screenshot-screen")
+                with self.assertRaisesRegex(release.ReleaseError, "Debug.*library"):
+                    release.inspect_app(app)
 
-    def test_public_verifier_rejects_private_metadata_http_exceptions_and_personal_hostname(self):
+    def test_verifier_rejects_missing_network_keys_and_personal_hostname(self):
         with tempfile.TemporaryDirectory() as temporary:
             app, _, binary = self.fixture_app(Path(temporary))
             info_path = app / "Info.plist"
             info = plistlib.loads(info_path.read_bytes())
-            for change in ({"TroupeBuildFlavor": "private"}, {"NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}}, {"TroupeDevelopmentHTTPHosts": ["localhost"]}):
+            for change in ({"NSAppTransportSecurity": {}}, {"NSLocalNetworkUsageDescription": ""}):
                 info_path.write_bytes(plistlib.dumps(dict(info, **change)))
                 with self.subTest(change=change), self.assertRaises(release.ReleaseError):
                     release.inspect_app(app)
             info_path.write_bytes(plistlib.dumps(info))
-            binary.write_bytes(b"fixture hermes.example.test")
-            with patch.object(release, "development_http_hosts", return_value=["hermes.example.test"]), self.assertRaisesRegex(release.ReleaseError, "hostname"):
-                release.inspect_app(app)
             binary.write_bytes(b"fixture my-server.example.ts.net")
-            with patch.object(release, "development_http_hosts", return_value=[]), self.assertRaisesRegex(release.ReleaseError, "hostname"):
+            with self.assertRaisesRegex(release.ReleaseError, "hostname"):
                 release.inspect_app(app)
 
     def test_ipa_extraction_rejects_traversal_absolute_paths_and_symlinks(self):

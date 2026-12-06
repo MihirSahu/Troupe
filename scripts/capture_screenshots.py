@@ -106,7 +106,7 @@ def build_app(output, logs):
     run(["xcrun", "swiftc", "-parse-as-library", "-DDEBUG", "-module-name", "PersonalBots", "-sdk", sdk, "-target", target,
          "-module-cache-path", modules, "-strict-concurrency=complete", "-I", build, "-L", build, "-lBotsCore",
          *sorted((ROOT / "Sources/PersonalBots").glob("*.swift")), "-o", app / "Troupe"], logs / "app-build.log")
-    info = plistlib.loads((ROOT / "Config/iOS-Release-Info.plist").read_bytes())
+    info = plistlib.loads((ROOT / "Config/iOS-Info.plist").read_bytes())
     spec = json.loads(run(["ruby", "-ryaml", "-rjson", "-e", RUBY_SPEC, ROOT / "project.yml"]))
     base = spec["settings"]["base"]
     info.update(CFBundleIdentifier="com.personalbots.screenshots", CFBundleExecutable="Troupe", CFBundleName="Troupe",

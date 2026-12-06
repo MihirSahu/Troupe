@@ -25,7 +25,8 @@ prerequisites for Troupe.
    is intended for trusted networks. HTTPS alone does not replace Hermes's
    recommendation to use OAuth/OIDC for an internet-facing deployment; Troupe
    does not yet support that sign-in method.
-5. **Verify from the device.** Open the HTTPS base address in its browser,
+   On a trusted network or VPN, you can [use HTTP instead](#use-http-on-a-private-network).
+5. **Verify from the device.** Open the base address in its browser,
    sign in and send a harmless message. Then use that same base address and
    password credentials in Troupe.
 
@@ -78,6 +79,28 @@ forwarded headers only from trusted peers, affecting sign-in and Secure cookies.
 Do not trust all addresses. The Docker guide's **Behind a tunnel or reverse
 proxy** example covers this topology.
 
+## Use HTTP on a private network
+
+Troupe 0.2.1 and later also accept HTTP addresses. HTTP doesn't encrypt your
+password or chats, so use it only on a network you trust or over a VPN such as
+Tailscale. Make the Webapp reachable from your other devices:
+
+```sh
+hermes config set webapp.enabled true
+hermes config set webapp.host 0.0.0.0
+hermes config set webapp.port 9120
+hermes webapp --build-only
+hermes gateway restart
+```
+
+`0.0.0.0` listens on every network interface, so use the server's firewall to limit
+port 9120 to your private network or VPN. In Troupe, enter the server's address, such
+as `http://<machine>.<tailnet>.ts.net:9120` or `http://192.168.1.10:9120`.
+
+HTTP doesn't encrypt your password or chats, so use it only on a network you trust or
+with a VPN such as Tailscale. Otherwise, something else at that address could receive
+your password.
+
 ## Continue older conversations
 
 Back up Hermes first. Chats created before native gateway ownership can be
@@ -101,7 +124,7 @@ saved in Troupe to the Webapp address and allow sharing again for it.
 
 | Symptom | Check / next action |
 | --- | --- |
-| Public build rejects an HTTP address | Supply trusted HTTPS; private build exceptions do not ship in App Store/public Release |
+| The App Store version 0.2.0 rejects an HTTP address | Update Troupe, or supply trusted HTTPS |
 | Login works but model selection reports unsupported | Confirm the URL reaches the gateway-hosted Webapp, check the tested Hermes version and native capabilities; do not infer support from `/api/health` alone |
 | Unsupported authentication | Enable the supported password provider on the intended trusted installation; OAuth-only/token-only servers cannot sign in to this client |
 | Connection times out or streaming disconnects | Check device network access, DNS, gateway uptime, proxy WebSocket upgrades and streaming timeouts |

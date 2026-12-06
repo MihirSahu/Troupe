@@ -10,8 +10,11 @@ import json
 import plistlib
 import struct
 import subprocess
+import sys
 
 root = Path.cwd()
+sys.path.insert(0, str(root / 'scripts'))
+import release  # noqa: E402
 agent = root / '.agents'
 lock = json.loads((agent / 'skills-lock.json').read_text())
 files = {str(p.relative_to(agent)) for p in (agent / 'skills').rglob('*') if p.is_file()}
@@ -42,11 +45,11 @@ for name in filter(None, paths):
 info = plistlib.loads((root / 'Config/iOS-Info.plist').read_bytes())
 assert info['UIApplicationSceneManifest']['UIApplicationSupportsMultipleScenes'] is False
 for platform in ('iOS', 'macOS'):
-    info = plistlib.loads((root / f'Config/{platform}-Release-Info.plist').read_bytes())
-    assert info['TroupeBuildFlavor'] == 'public' and not info.get('NSAppTransportSecurity') and not info.get('TroupeDevelopmentHTTPHosts'), f'{platform} shipping configuration must be HTTPS only'
-    private = plistlib.loads((root / f'Config/{platform}-Info.plist').read_bytes())
-    assert not private.get('NSAppTransportSecurity') and private['TroupeBuildFlavor'] == 'private', f'{platform} private HTTP hosts belong in Config/development.local.json'
-    assert set(private['TroupeDevelopmentHTTPHosts']) == {'localhost', '127.0.0.1', '[::1]'}
+    info = plistlib.loads((root / f'Config/{platform}-Info.plist').read_bytes())
+    try:
+        release.require_network_access(info)
+    except release.ReleaseError as error:
+        raise AssertionError(f'{platform}: {error}')
     catalog = root / f'Resources/{platform}/Assets.xcassets/AppIcon.appiconset'
     for icon in json.loads((catalog / 'Contents.json').read_text())['images']:
         data = (catalog / icon['filename']).read_bytes()
@@ -89,7 +92,7 @@ assert answers['publisher'] in policy and answers['contact'] in policy
 assert 'Draft only' not in policy and 'Before publication:' not in policy
 assert json.loads((root / 'Config/server.example.json').read_text())['url'] == 'https://hermes.example.com'
 assert (root / 'Sources/PersonalBots/RosterFixtureRender.swift').read_text().startswith('#if DEBUG\n'), 'design renderer must not ship in Release'
-print('Native app sources, bundled legal/privacy resources, icons, scoped HTTP exception, and pinned skills verified')
+print('Native app sources, bundled legal/privacy resources, icons, HTTP server access, and pinned skills verified')
 PY
 for script in "$BOTS_NATIVE_ROOT"/scripts/*.sh; do
     bash -n "$script"

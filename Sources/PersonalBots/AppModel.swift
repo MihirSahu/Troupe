@@ -88,7 +88,17 @@ final class AppModel {
     var selectedModel: ModelRoute? { conversationModel?.selection }
     private(set) var attachments: [StagedAttachment] = []
     var attaching = false
-    var profile: ServerProfile
+    var profile: ServerProfile {
+        didSet {
+            // An error from the previous server or account says nothing about this
+            // one. Show the permission reminder instead when it's needed.
+            if profile.url != oldValue.url || profile.username != oldValue.username,
+               !connected, !connecting, !localCleanupNeeded, !editingConnection {
+                let issue = profile.url.isEmpty || hasAISharingConsent ? nil : AISharingConsent.requiredMessage
+                if connectionIssue != issue { connectionIssue = issue }
+            }
+        }
+    }
     private(set) var aiSharingConsent: AISharingConsent?
     var hasAISharingConsent: Bool { aiSharingConsent?.covers(profile) == true }
     var canAllowAISharing: Bool {
@@ -288,6 +298,11 @@ final class AppModel {
             if let network = error as? URLError,
                [.cannotFindHost, .cannotConnectToHost, .timedOut, .notConnectedToInternet, .networkConnectionLost].contains(network.code) {
                 connectionIssue = "Could not reach Hermes. Check the server address and your network connection, then try again."
+                if let settings = Self.localNetworkSettings {
+                    connectionIssue! += " If the server is on your local network, also check that Troupe is allowed in \(settings)."
+                }
+            } else if case .http(let code) = error as? BotsError, (300...399).contains(code), requestedProfile.usesHTTP {
+                connectionIssue = "This server redirected the request. If it uses HTTPS, try its https:// address."
             } else { connectionIssue = error.localizedDescription }
             let failed = transport; transport = nil
             service = nil; connected = false
@@ -1162,6 +1177,15 @@ final class AppModel {
             !receipts.contains { $0.profile == pending.profile && $0.sessionID == pending.sessionID && $0.requestID == pending.requestID }
         }
         updateDecisionLocks(); persist()
+    }
+    private static var localNetworkSettings: String? {
+        #if os(macOS)
+        if #available(macOS 15, *) { return "System Settings › Privacy & Security › Local Network" }
+        return nil
+        #else
+        // The iPad app on a Mac can't tell which macOS settings exist.
+        return ProcessInfo.processInfo.isiOSAppOnMac ? nil : "Settings › Privacy & Security › Local Network"
+        #endif
     }
     private func startReconnect() {
         guard reconnectTask == nil else { return }

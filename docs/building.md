@@ -44,16 +44,6 @@ For the Troupe Mac app, start with synthetic preview data:
 bash scripts/run-macos.sh --demo
 ```
 
-To let your own Debug or Private builds reach a Hermes server over plain HTTP,
-list its hostname in `Config/development.local.json`, which Git ignores:
-
-```json
-{"httpHosts": ["hermes.example.test"]}
-```
-
-Generate the project with the release helper or Mac launcher to apply it. Public
-Release builds always require HTTPS.
-
 Use the launcher or Xcode instead of `swift run PersonalBots --demo`: a bare
 executable can keep running without displaying a usable app window. Quit the
 app before relaunching to load rebuilt code. The launcher generates its own

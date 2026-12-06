@@ -8,23 +8,17 @@ public struct ServerProfile: Codable, Equatable, Sendable {
         self.name = name; self.url = url; self.username = username
     }
     public func validatedURL() throws -> URL { try AddressPolicy.normalize(url) }
+    public var usesHTTP: Bool { (try? validatedURL())?.scheme == "http" }
 }
 
 public enum AddressPolicy {
     public static let exampleAddress = "https://hermes.example.com"
-    // Signed development/private bundles opt into exact HTTP hosts. Shipping
-    // bundles have no allowlist, so the default policy is HTTPS only.
-    public static var developmentHTTPHosts: Set<String> {
-        Set((Bundle.main.object(forInfoDictionaryKey: "TroupeDevelopmentHTTPHosts") as? [String] ?? []).map { $0.lowercased() })
-    }
 
-    public static func normalize(_ address: String, allowingHTTPHosts: Set<String> = developmentHTTPHosts) throws -> URL {
+    public static func normalize(_ address: String) throws -> URL {
         guard var c = URLComponents(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
               let host = c.host, !host.isEmpty, c.user == nil, c.password == nil,
               c.query == nil, c.fragment == nil,
-              c.scheme == "https" || (c.scheme == "http" && allowingHTTPHosts.contains(host.lowercased())) else { throw BotsError.invalidAddress }
-        // ATS exceptions name an exact lowercase DNS host. Do not accept
-        // sibling tailnet hosts, subdomains, IP aliases, or trailing dots.
+              c.scheme == "https" || c.scheme == "http" else { throw BotsError.invalidAddress }
         if c.scheme == "http" { c.host = host.lowercased() }
         while c.path.hasSuffix("/") { c.path.removeLast() }
         guard let url = c.url else { throw BotsError.invalidAddress }; return url

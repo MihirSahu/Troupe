@@ -9,6 +9,8 @@ enum Palette {
     static let secondary = Color(hex: "#96969B")
     static let link = Color(hex: "#7DB8FF")
     static let sendAction = Color(hex: "#D70F31")
+    // The app's white tint would hide a switch's white thumb.
+    static let switchOn = Color.green
 }
 
 enum BotMotion {

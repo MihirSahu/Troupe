@@ -13,7 +13,7 @@ struct HelpAboutView: View {
                 Text("A native client for your own Hermes installation. Troupe does not host your bots or provide model credits.")
             }
             Section("Connect your server") {
-                Text("Use your Hermes Webapp’s HTTPS address and built-in username and password login on a trusted network. OAuth-only login is not supported. For private servers, ensure your device has access to the server’s network before connecting.")
+                Text("Use your Hermes Webapp’s address and built-in username and password login on a trusted network. HTTPS is recommended, because HTTP doesn’t encrypt your password or chats. OAuth-only login is not supported. For private servers, ensure your device has access to the server’s network before connecting.")
                 Text("In Connection, enter your server address, username and password, then tap Connect. If permission is needed, review the disclosure and choose Allow and connect. Remember login saves credentials securely on this device. Sharing details and revocation are in Data & privacy.")
                 Text("Tested with Hermes 0.23.3 and its gateway-hosted Webapp. Other versions may expose different APIs.")
             }

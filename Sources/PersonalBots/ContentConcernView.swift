@@ -32,7 +32,7 @@ struct ContentConcernView: View {
                     TextField("Describe the concern", text: $draft.details, axis: .vertical)
                         .lineLimit(3...8)
                         .accessibilityIdentifier("content-concern-details")
-                    Toggle("Include this reply", isOn: $draft.includeReply)
+                    Toggle("Include this reply", isOn: $draft.includeReply).tint(Palette.switchOn)
                         .accessibilityIdentifier("content-concern-include-reply")
                     if draft.includeReply {
                         TextField("Reply excerpt — remove private information", text: $draft.selectedReply, axis: .vertical)
