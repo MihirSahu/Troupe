@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
 import BotsCore
 
@@ -17,7 +18,16 @@ struct DesktopRosterView: View {
 
     private var selection: Binding<String?> {
         Binding(get: { model.selected?.id }, set: { id in
-            if let bot = visible.first(where: { $0.id == id }) { select(bot) }
+            guard let bot = visible.first(where: { $0.id == id }) else { return }
+            // Opening a chat hands focus to its composer. On a click, release the
+            // list's focus in the same event, so the row draws only the unfocused
+            // selection instead of flashing the focused blue first.
+            if id != model.selected?.id, let event = NSApp.currentEvent,
+               [.leftMouseDown, .leftMouseDragged, .leftMouseUp].contains(event.type),
+               let window = event.window ?? NSApp.keyWindow, window.firstResponder is NSTableView {
+                window.makeFirstResponder(nil)
+            }
+            select(bot)
         })
     }
 
