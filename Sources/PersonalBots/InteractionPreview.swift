@@ -186,6 +186,9 @@ private actor InteractionConnection: HermesConnection {
     }
     private var conversationRoute = ModelRoute(model: "fixture-default", provider: "fixture-provider")
     private var modelRevision = 0
+    /// Messages sent during `--ui-test-working-after-send`, returned by later
+    /// resumes the way Hermes history includes a submitted prompt.
+    private var submitted: [JSONValue] = []
     func declineServerRequest(id: String, method: String) { }
     func request(_ path: String, method: String, body: JSONValue?) async throws -> JSONValue {
         guard verifyRoutines, path == "/api/cron/jobs?profile=health", method == "GET", body == nil else { throw BotsError.unsupported }
@@ -234,13 +237,13 @@ private actor InteractionConnection: HermesConnection {
             }
             if verifyComposer {
                 let args = ProcessInfo.processInfo.arguments
-                let messages: [JSONValue] = args.contains("--ui-test-long-reply") ? [
+                let messages: [JSONValue] = (args.contains("--ui-test-long-reply") ? [
                     .object(["id": .string("long-reply"), "role": .string("assistant"), "text": .string(
                         String(repeating: "A long response must be visible immediately after entering the conversation.\n\n", count: 100)
                             + "End of long reply fixture.")])
-                ] : []
+                ] : []) + submitted
                 return .object(["session_id": .string(params["source"] == nil ? "health-root" : "health-runtime"), "session_key": .string("health-root"),
-                    "running": .bool(args.contains("--ui-test-thinking")), "revision": .number(Double(modelRevision)), "execution_generation": .number(0),
+                    "running": .bool(args.contains("--ui-test-thinking") || !submitted.isEmpty), "revision": .number(Double(modelRevision)), "execution_generation": .number(0),
                     "info": .object(["model": .string(conversationRoute.model), "provider": .string(conversationRoute.provider)]), "messages": .array(messages)])
             }
             return .object(["session_id": .string("health-runtime"), "session_key": .string("health-root"),
@@ -266,6 +269,12 @@ private actor InteractionConnection: HermesConnection {
         case "prompt.submit":
             guard verifyComposer else { throw BotsError.unsupported }
             guard params["model_override"] == nil else { throw BotsError.invalidResponse }
+            if ProcessInfo.processInfo.arguments.contains("--ui-test-working-after-send") {
+                // Keep the bot working after a send, with the prompt in history.
+                submitted.append(.object(["id": .string("fixture-sent-\(submitted.count + 1)"), "role": .string("user"),
+                                          "text": params["text"] ?? .string("")]))
+                return .object([:])
+            }
             emitter.yield(.object(["method": .string("event"), "params": .object([
                 "type": .string("session.idle"), "session_id": .string("health-runtime"), "profile": .string("health"), "payload": .object([:])])]))
             return .object([:])

@@ -10,29 +10,71 @@ final class DesktopInteractionTests: XCTestCase {
         change.click()
         let preview = app.descendants(matching: .any).matching(identifier: "avatar-preview").firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 3))
-        let original = preview.value as? String
+        let options = app.scrollViews["avatar-options"]
+        let original = avatarSelection(in: app, options: options)
+        XCTAssertEqual(original.count, 2)
         app.buttons["avatar-shape-5"].click()
-        app.buttons["avatar-color-2"].click()
-        XCTAssertEqual(preview.value as? String, "Orange, Gem")
+        reveal(app.buttons["avatar-color-2"], in: options).click()
+        XCTAssertEqual(avatarSelection(in: app, options: options), ["avatar-color-2", "avatar-shape-5"])
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Avatar picker desktop"
         screenshot.lifetime = .keepAlways
         add(screenshot)
         app.buttons["Cancel"].click()
         change.click()
-        XCTAssertEqual(preview.value as? String, original)
+        XCTAssertEqual(avatarSelection(in: app, options: options), original)
         app.buttons["avatar-shape-5"].click()
-        app.buttons["avatar-color-2"].click()
+        reveal(app.buttons["avatar-color-2"], in: options).click()
         app.buttons["avatar-save"].click()
         XCTAssertTrue(preview.waitForNonExistence(timeout: 3))
         change.click()
-        XCTAssertEqual(preview.value as? String, "Orange, Gem")
-        app.buttons["avatar-reset"].click()
-        let automatic = preview.value as? String
+        XCTAssertEqual(avatarSelection(in: app, options: options), ["avatar-color-2", "avatar-shape-5"])
+        reveal(app.buttons["avatar-reset"], in: options).click()
+        let automatic = avatarSelection(in: app, options: options)
         app.buttons["avatar-save"].click()
         change.click()
-        XCTAssertEqual(preview.value as? String, automatic)
+        XCTAssertEqual(avatarSelection(in: app, options: options), automatic)
         XCTAssertFalse(app.buttons["avatar-save"].isEnabled)
+    }
+
+    /// The selected shape and color buttons. The preview's spoken value is an
+    /// accessibility value description, which XCUITest cannot read on macOS.
+    @MainActor private func avatarSelection(in app: XCUIApplication, options: XCUIElement) -> [String] {
+        // Both grids are lazy. With the first shape and the last color on
+        // screen every row is realized, so one snapshot reads the selection.
+        reveal(app.buttons["avatar-shape-0"], in: options, deltaY: 120)
+        reveal(app.buttons["avatar-color-11"], in: options)
+        guard let snapshot = try? options.snapshot() else { return [] }
+        var selected: [String] = []
+        func collect(_ element: XCUIElementSnapshot) {
+            let id = element.identifier
+            if element.isSelected, id.hasPrefix("avatar-shape-") || id.hasPrefix("avatar-color-") { selected.append(id) }
+            element.children.forEach(collect)
+        }
+        collect(snapshot)
+        return selected.sorted()
+    }
+
+    /// Static text is exposed as a label or, on recent macOS, as a value.
+    @MainActor private func text(_ string: String, in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", string, string)).firstMatch
+    }
+
+    /// Scroll a lazy container until a control is realized and on screen.
+    /// A negative delta scrolls toward later content.
+    @MainActor @discardableResult
+    private func reveal(_ element: XCUIElement, in container: XCUIElement, deltaY: CGFloat = -120) -> XCUIElement {
+        for _ in 0..<10 where !(element.exists && element.isHittable) {
+            container.scroll(byDeltaX: 0, deltaY: deltaY)
+        }
+        return element
+    }
+
+    /// Click the composer where a person would. Its accessibility hit test
+    /// resolves to the transcript, which extends beneath the composer bar, so
+    /// an element click cannot find a hit point even though clicks focus it.
+    @MainActor private func clickComposer(_ composer: XCUIElement) {
+        composer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
     }
 
     @MainActor private func launch(reconnecting: Bool = false, arguments: [String] = []) -> XCUIApplication {
@@ -43,7 +85,7 @@ final class DesktopInteractionTests: XCTestCase {
     }
 
     @MainActor func testComposerPaddingAndDraftRelaunch() {
-        let arguments = ["--ui-test-composer", "--ui-test-store-id=" + UUID().uuidString]
+        let arguments = ["--ui-test-composer", "--ui-test-working-after-send", "--ui-test-store-id=" + UUID().uuidString]
         let app = launch(arguments: arguments + ["--ui-test-seed-draft"])
         bot("health", in: app).click()
         let composer = app.descendants(matching: .any).matching(identifier: "chat-composer").firstMatch
@@ -66,7 +108,7 @@ final class DesktopInteractionTests: XCTestCase {
         app.buttons["send-message"].click()
         let cleared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == ''"), object: composer)
         XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 3), .completed)
-        XCTAssertTrue(app.staticTexts["Edited and saved across relaunch"].waitForExistence(timeout: 3))
+        XCTAssertTrue(text("Edited and saved across relaunch", in: app).waitForExistence(timeout: 3))
         // A working bot adds a gap between Stop and Queue. It is unused
         // composer space too, rather than part of either button's hit area.
         let stop = app.buttons["Stop bot"]
@@ -84,11 +126,11 @@ final class DesktopInteractionTests: XCTestCase {
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertEqual(composer.value as? String, "Saved before relaunch")
         XCTAssertFalse(app.buttons["send-message"].isEnabled)
-        composer.click()
+        clickComposer(composer)
         app.typeKey("a", modifierFlags: .command)
         app.typeText("A different message")
         app.buttons["allow-new-messages"].click()
-        XCTAssertTrue(app.staticTexts["The earlier message may already have arrived. It will not be resent. Your current draft will be kept."].waitForExistence(timeout: 3))
+        XCTAssertTrue(text("The earlier message may already have arrived. It will not be resent. Your current draft will be kept.", in: app).waitForExistence(timeout: 3))
         app.buttons.matching(identifier: "confirm-allow-new-messages").firstMatch.click()
         XCTAssertEqual(composer.value as? String, "A different message")
         XCTAssertTrue(app.buttons["send-message"].isEnabled)
@@ -100,7 +142,7 @@ final class DesktopInteractionTests: XCTestCase {
         bot("health", in: app).click()
         let composer = app.descendants(matching: .any).matching(identifier: "chat-composer").firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
-        composer.click()
+        clickComposer(composer)
         composer.typeText("Keep focus")
         let transcript = app.scrollViews["conversation-transcript"]
         for edge in [0.15, 0.85] {
@@ -122,8 +164,9 @@ final class DesktopInteractionTests: XCTestCase {
         bot("health", in: app).click()
         let table = app.scrollViews["markdown-table"].firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 5))
-        let tall = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Food and drink recorded: Breakfast: oats;" )).firstMatch
-        let next = app.staticTexts["Date: Oct 28"]
+        let tall = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@",
+                                                              "Food and drink recorded: Breakfast: oats;", "Food and drink recorded: Breakfast: oats;")).firstMatch
+        let next = app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", "Date: Oct 28", "Date: Oct 28")).firstMatch
         XCTAssertTrue(tall.exists)
         XCTAssertGreaterThan(tall.frame.height, 80)
         XCTAssertGreaterThanOrEqual(next.frame.minY, tall.frame.maxY - 1)
@@ -213,7 +256,7 @@ final class DesktopInteractionTests: XCTestCase {
         health.click()
         let composer = app.descendants(matching: .any).matching(identifier: "chat-composer").firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 3))
-        composer.click()
+        clickComposer(composer)
         composer.typeText("Keep my draft")
         app.scrollViews["conversation-transcript"].scroll(byDeltaX: 0, deltaY: 250)
         // Type without clicking the field again: scrolling must preserve the
@@ -232,7 +275,9 @@ final class DesktopInteractionTests: XCTestCase {
         XCTAssertFalse(app.buttons["Copy reply"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Share reply"].firstMatch.exists)
         XCTAssertFalse(app.buttons["report-reply-concern"].firstMatch.exists)
-        XCTAssertTrue(app.scrollViews["markdown-table"].firstMatch.exists)
+        // The transcript stays hidden until its first scroll to the latest message.
+        // Check a header-labelled cell: XCUITest can omit the table's scroll container.
+        XCTAssertTrue(text("Food: Yogurt", in: app).waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["Reply actions"].exists)
         XCTAssertFalse(app.buttons["Conversation actions"].exists)
         let chat = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
