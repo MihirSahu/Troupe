@@ -170,4 +170,32 @@ struct ConversationScrollTests {
         #expect(!state.followsLatest)
         #expect(state.update(metrics(top: -800)) == false)
     }
+
+    #if os(macOS)
+    @Test func `desktop updates with external geometry match the stored-geometry decisions`() {
+        // Upward scrolling, growth, a jump, interaction and an animated correction.
+        let steps: [(ConversationScrollMetrics, Bool, Bool, Bool)] = [
+            (metrics(top: -1000), false, false, false), (metrics(top: -900), false, false, false),
+            (metrics(top: -1000), false, false, true), (metrics(top: -900, contentHeight: 1700), false, true, false),
+            (metrics(top: -1100, contentHeight: 1700), false, false, false), (metrics(top: -1000, contentHeight: 1700), true, false, false),
+            (metrics(top: -1100, contentHeight: 1900), false, false, false), (metrics(top: -1300, contentHeight: 1900), false, false, false)
+        ]
+        var stored = ConversationScrollState(), external = ConversationScrollState()
+        var previous: ConversationScrollMetrics?
+        for (step, interacting, animating, jump) in steps {
+            if jump { stored.resumeFollowing(); external.resumeFollowing() }
+            let expected = stored.update(step, isInteracting: interacting, isAnimatingProgrammatically: animating)
+            let actual = external.update(step, previous: &previous, isInteracting: interacting, isAnimatingProgrammatically: animating)
+            #expect(actual == expected)
+            #expect(external.followsLatest == stored.followsLatest)
+            #expect(external.isAwayFromLatest == stored.isAwayFromLatest)
+            #expect(external.jumpRequested == stored.jumpRequested)
+            #expect(previous == step)
+        }
+        // Geometry alone leaves the view's state unchanged, so it is not re-rendered.
+        var moved = external
+        _ = moved.update(metrics(top: -1310, contentHeight: 1900), previous: &previous)
+        #expect(moved == external)
+    }
+    #endif
 }

@@ -28,6 +28,8 @@ struct PersonalBotsApp: App {
             }
             fputs("Could not render preview.\n", stderr); exit(1)
         }
+        // Log main-thread stalls in Debug Mac builds; Release and iOS exclude it.
+        MainThreadStallWatchdog.shared.start()
         #endif
     }
     var body: some Scene {

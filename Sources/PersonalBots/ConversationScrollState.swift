@@ -55,3 +55,19 @@ struct ConversationScrollState {
     }
     mutating func pauseFollowing() { followsLatest = false; jumpRequested = false }
 }
+
+#if os(macOS)
+extension ConversationScrollState: Equatable { }
+
+extension ConversationScrollState {
+    /// Same decision as `update`, with the last metrics kept in caller-owned
+    /// storage. The desktop transcript stores them outside view state, so a
+    /// geometry change re-renders the conversation only when following changes.
+    mutating func update(_ metrics: ConversationScrollMetrics, previous stored: inout ConversationScrollMetrics?,
+                         isInteracting: Bool = false, isAnimatingProgrammatically: Bool = false) -> Bool {
+        previous = stored
+        defer { stored = previous; previous = nil }
+        return update(metrics, isInteracting: isInteracting, isAnimatingProgrammatically: isAnimatingProgrammatically)
+    }
+}
+#endif

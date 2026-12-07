@@ -23,6 +23,8 @@ struct ConversationView: View {
     @State private var scrollMetrics = ConversationScrollMetrics()
     #else
     @State private var desktopTranscriptWidth: CGFloat?
+    @State private var desktopTranscript = DesktopTranscriptMemory()
+    @State private var thinkingOnScreen = true
     #endif
     @State private var isUserScrolling = false
     @State private var isScrollAnimating = false
@@ -44,7 +46,11 @@ struct ConversationView: View {
     private var loadingPhoto: Bool { photo != nil }
 
     var body: some View {
+        #if os(macOS)
+        let visibleMessages = desktopTranscript.visibleMessages(from: model.messages, streaming: model.streamMessageID)
+        #else
         let visibleMessages = model.messages.compactMap { $0.displayMessage(streaming: $0.id == model.streamMessageID) }
+        #endif
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -62,6 +68,7 @@ struct ConversationView: View {
                             }
                             if visibleMessages.isEmpty && !model.loadingChat { ConversationIntro(bot: bot) }
                             ForEach(visibleMessages) { message in MessageBubble(message: message, streaming: message.id == model.streamMessageID) }
+                            #if !os(macOS)
                             if model.working && !visibleMessages.contains(where: { $0.id == model.streamMessageID }) {
                                 BotThinkingIndicator(bot: bot)
                             }
@@ -71,7 +78,34 @@ struct ConversationView: View {
                                                           target: model.attachmentTarget(for: bot.id))
                                 } else { decisionView(decision) }
                             }
+                            #endif
                         }
+                        #if os(macOS)
+                        // Keep the continuously animated thinking row out of the
+                        // lazy stack, so its frames do not re-place transcript rows.
+                        // Request cards follow it here to keep their order.
+                        let thinking = model.working && !visibleMessages.contains(where: { $0.id == model.streamMessageID })
+                        if thinking || !model.decisions.isEmpty {
+                            VStack(alignment: .leading, spacing: 22) {
+                                if thinking {
+                                    // This row is not lazy, so stop its motion off screen.
+                                    BotThinkingIndicator(bot: bot, animating: thinkingOnScreen)
+                                        .modifier(DesktopScrollVisibility(visible: $thinkingOnScreen))
+                                        // A new row starts animating; scroll reports then pause it.
+                                        .onAppear { thinkingOnScreen = true }
+                                }
+                                ForEach(model.decisions) { decision in
+                                    if decision.isSensitive {
+                                        CredentialRequestView(model: model, decision: decision,
+                                                              target: model.attachmentTarget(for: bot.id))
+                                    } else { decisionView(decision) }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            // Match the lazy stack's row spacing when it has rows.
+                            .padding(.top, model.hasOlderHistory || !visibleMessages.isEmpty || !model.loadingChat ? 22 : 0)
+                        }
+                        #endif
                         // The target must exist even when the last message hasn't
                         // been realized by the lazy stack yet.
                         Color.clear.frame(height: 1).id("bottom")
@@ -130,12 +164,29 @@ struct ConversationView: View {
                     #if os(macOS)
                     // Observe the scroll position without asking AppKit to lay out
                     // the transcript again from inside this layout callback.
-                    _ = scrollState.update(metrics, isInteracting: isUserScrolling,
-                                           isAnimatingProgrammatically: isScrollAnimating)
+                    // The last geometry lives outside view state; re-render only
+                    // when following or the jump button's visibility changes.
+                    var next = scrollState
+                    _ = next.update(metrics, previous: &desktopTranscript.previousMetrics,
+                                    isInteracting: isUserScrolling, isAnimatingProgrammatically: isScrollAnimating)
+                    if next != scrollState { scrollState = next }
                     if let width = metrics.content?.width, width.isFinite, width > 0,
                        desktopTranscriptWidth != width { desktopTranscriptWidth = width }
                     if !initialPositioned, let content = metrics.content, let height = metrics.viewportHeight,
                        height > 0, content.maxY <= height + 2 { initialPositioned = true }
+                    #if DEBUG
+                    MainThreadStallWatchdog.shared.recordScroll(ConversationStallSnapshot(
+                        botID: bot.id, contentMinY: metrics.content.map { Double($0.minY) },
+                        contentMaxY: metrics.content.map { Double($0.maxY) },
+                        contentWidth: metrics.content.map { Double($0.width) },
+                        viewportHeight: metrics.viewportHeight.map(Double.init),
+                        followsLatest: next.followsLatest, isAwayFromLatest: next.isAwayFromLatest,
+                        jumpRequested: next.jumpRequested, userScrolling: isUserScrolling,
+                        scrollAnimating: isScrollAnimating, initialPositioned: initialPositioned,
+                        working: model.working, sending: model.sending, loadingChat: model.loadingChat,
+                        messages: model.messages.count, visibleMessages: visibleMessages.count,
+                        decisions: model.decisions.count))
+                    #endif
                     #else
                     scrollMetrics = metrics
                     let follow = scrollState.update(metrics, isInteracting: isUserScrolling,
@@ -868,6 +919,34 @@ private struct ComposerLayout: Layout {
         #endif
     }
 }
+
+#if os(macOS)
+/// Reports whether a transcript row is on screen, where macOS supports it.
+private struct DesktopScrollVisibility: ViewModifier {
+    @Binding var visible: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        } else { content }
+    }
+}
+
+/// Desktop transcript bookkeeping that must not re-render the conversation:
+/// the last scroll geometry and the messages derived for display.
+private final class DesktopTranscriptMemory {
+    var previousMetrics: ConversationScrollMetrics?
+    private var cached: (source: [ChatMessage], streamID: String?, visible: [ChatMessage])?
+
+    /// Re-derive only when the transcript or its streaming message changes.
+    /// An unchanged array shares storage, so the comparison is immediate.
+    func visibleMessages(from messages: [ChatMessage], streaming streamID: String?) -> [ChatMessage] {
+        if let cached, cached.streamID == streamID, cached.source == messages { return cached.visible }
+        let visible = messages.compactMap { $0.displayMessage(streaming: $0.id == streamID) }
+        cached = (messages, streamID, visible)
+        return visible
+    }
+}
+#endif
 
 private struct TranscriptScrollInteraction: ViewModifier {
     @Binding var interacting: Bool

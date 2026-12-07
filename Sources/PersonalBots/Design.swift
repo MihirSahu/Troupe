@@ -167,12 +167,14 @@ struct IdentityFace: View {
 
 struct BotThinkingIndicator: View {
     let bot: Bot
+    /// The desktop transcript pauses the motion while the row is scrolled away.
+    var animating = true
     @ScaledMetric(relativeTo: .callout) private var faceSize = 24.0
 
     var body: some View {
         HStack(spacing: 10) {
             IdentityFace(bot: bot, size: faceSize)
-                .thinking(true)
+                .thinking(animating)
                 .frame(width: faceSize + 6, height: faceSize + 6)
             Text("Thinking…").font(.callout).foregroundStyle(Palette.secondary)
         }
