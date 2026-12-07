@@ -77,7 +77,9 @@ struct DesktopRosterView: View {
                         Text(status).font(.caption).foregroundStyle(Palette.secondary).lineLimit(2)
                     }
                     Spacer(minLength: 0)
-                    if model.connecting { ProgressView().controlSize(.small) }
+                    // The status value already says it is connecting. An exposed
+                    // spinner turns this whole button into a progress indicator.
+                    if model.connecting { ProgressView().controlSize(.small).accessibilityHidden(true) }
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

@@ -38,7 +38,7 @@ struct PersonalBotsApp: App {
         .defaultSize(width: 1100, height: 780)
         .windowToolbarStyle(.unified)
         .commands {
-            SidebarCommands()
+            SidebarToggleCommands()
             CommandGroup(replacing: .newItem) { }
             CommandGroup(after: .textEditing) {
                 Button("Find bot") { NotificationCenter.default.post(name: .focusBotsSearch, object: nil) }.keyboardShortcut("f", modifiers: .command)
@@ -76,6 +76,18 @@ struct RootView: View {
     @State private var path: [String] = []
     @State private var sidebarVisibility = NavigationSplitViewVisibility.all
     @State private var desktopSearchRequest = 0
+    @State private var holdSidebarOpen = false
+
+    #if os(macOS)
+    /// The View menu's sidebar command. A deliberate hide cancels Find's reopen.
+    private func toggleSidebar() {
+        holdSidebarOpen = false
+        let hide = sidebarVisibility != .detailOnly
+        // Slide the column like AppKit's toggle, unless Reduce Motion is on.
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        withAnimation(reduceMotion ? nil : .default) { sidebarVisibility = hide ? .detailOnly : .all }
+    }
+    #endif
 
     var body: some View {
         Group {
@@ -112,8 +124,26 @@ struct RootView: View {
         #if os(macOS)
         .onReceive(NotificationCenter.default.publisher(for: .focusBotsSearch)) { _ in
             sidebarVisibility = .all
+            holdSidebarOpen = true
             desktopSearchRequest &+= 1
         }
+        // Find can arrive while the sidebar is still sliding closed. The split
+        // view finishes that collapse and reports the column hidden afterward,
+        // so reopen it once if that happens shortly after Find, and focus search
+        // again: the first request landed in a hidden column.
+        .onChange(of: sidebarVisibility) { _, visibility in
+            guard holdSidebarOpen, visibility == .detailOnly else { return }
+            holdSidebarOpen = false
+            sidebarVisibility = .all
+            desktopSearchRequest &+= 1
+        }
+        .task(id: desktopSearchRequest) {
+            guard holdSidebarOpen else { return }
+            do { try await Task.sleep(for: .milliseconds(500)) }
+            catch { return }
+            holdSidebarOpen = false
+        }
+        .focusedSceneValue(\.sidebarToggle, SidebarToggle(hidden: sidebarVisibility == .detailOnly, toggle: toggleSidebar))
         #endif
         .sheet(isPresented: $settings) { ConnectionView(model: model) }
         .sheet(isPresented: $preferences) { BotListPreferencesView(model: model) }
@@ -134,3 +164,36 @@ struct RootView: View {
         RosterView(model: model, select: select, settings: { settings = true }, preferences: { preferences = true })
     }
 }
+
+#if os(macOS)
+/// The window's sidebar state and toggle, shared with the View menu.
+struct SidebarToggle: Equatable {
+    var hidden: Bool
+    var toggle: () -> Void
+    // The toggle reads window state, so only the menu title can change.
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.hidden == rhs.hidden }
+}
+
+private struct SidebarToggleKey: FocusedValueKey { typealias Value = SidebarToggle }
+
+extension FocusedValues {
+    var sidebarToggle: SidebarToggle? {
+        get { self[SidebarToggleKey.self] }
+        set { self[SidebarToggleKey.self] = newValue }
+    }
+}
+
+/// Replaces `SidebarCommands` so Control-Command-S goes through the window's
+/// own toggle, which can tell a deliberate hide from a collapse Find interrupted.
+struct SidebarToggleCommands: Commands {
+    @FocusedValue(\.sidebarToggle) private var sidebar
+
+    var body: some Commands {
+        CommandGroup(replacing: .sidebar) {
+            Button(sidebar?.hidden == true ? "Show Sidebar" : "Hide Sidebar") { sidebar?.toggle() }
+                .keyboardShortcut("s", modifiers: [.command, .control])
+                .disabled(sidebar == nil)
+        }
+    }
+}
+#endif
